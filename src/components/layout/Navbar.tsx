@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   ChevronDown,
   Building,
+  Lightbulb,
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
@@ -43,6 +44,7 @@ export const Navbar: React.FC = () => {
 
   const navLinks = [
     { label: t('nav.explore'), path: '/explore', icon: Compass },
+    { label: 'Community Ideas', path: '/ideas', icon: Lightbulb },
     { label: t('nav.news'), path: '/news', icon: Newspaper },
     { label: t('nav.analytics'), path: '/analytics', icon: BarChart3 },
     ...(isAuthenticated
@@ -297,14 +299,24 @@ export const Navbar: React.FC = () => {
             <span className="text-[11px] text-civic-600 dark:text-civic-400 font-semibold">Change</span>
           </button>
 
-          <Link
-            to="/report/new"
-            onClick={() => setMobileMenuOpen(false)}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-civic-600 text-white font-semibold text-xs shadow-sm"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>{t('cta.report_problem')}</span>
-          </Link>
+          <div className="grid grid-cols-2 gap-2">
+            <Link
+              to="/report/new"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-civic-600 text-white font-semibold text-xs shadow-sm"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>Report Issue</span>
+            </Link>
+            <Link
+              to="/ideas/new"
+              onClick={() => setMobileMenuOpen(false)}
+              className="w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-amber-600 text-white font-semibold text-xs shadow-sm"
+            >
+              <Lightbulb className="w-3.5 h-3.5" />
+              <span>Suggest Idea</span>
+            </Link>
+          </div>
 
           <div className="space-y-1 pt-1">
             {navLinks.map((link) => {

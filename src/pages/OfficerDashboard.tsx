@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { departmentService } from '@/services/departmentService';
 import { reportService } from '@/services/reportService';
@@ -31,6 +32,7 @@ import {
   Sparkles,
   ShieldCheck,
   Layers,
+  Lightbulb,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
@@ -184,6 +186,13 @@ export const OfficerDashboard: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              to="/ideas"
+              className="text-xs px-3.5 py-1.5 rounded-xl font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-sm flex items-center gap-1.5 transition-colors"
+            >
+              <Lightbulb className="w-4 h-4" />
+              <span>Community Ideas & Asset Reuse</span>
+            </Link>
             <span className="text-xs px-3 py-1.5 rounded-xl font-bold bg-purple-50 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border border-purple-200">
               Ward Triage Authority
             </span>

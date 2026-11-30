@@ -27,6 +27,9 @@ import { AdminDashboard } from '@/pages/AdminDashboard';
 import { SupervisorDashboard } from '@/pages/SupervisorDashboard';
 import { AdminHierarchyPage } from '@/pages/AdminHierarchyPage';
 import { PublicAnalyticsPage } from '@/pages/PublicAnalyticsPage';
+import { IdeasFeedPage } from '@/pages/IdeasFeedPage';
+import { SuggestImprovementPage } from '@/pages/SuggestImprovementPage';
+import { IdeaDetailsPage } from '@/pages/IdeaDetailsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { AccessDeniedPage } from '@/pages/AccessDeniedPage';
@@ -49,6 +52,8 @@ export const App: React.FC = () => {
                     <Route path="/reports/:id" element={<ProblemDetailsPage />} />
                     <Route path="/news" element={<NewsPage />} />
                     <Route path="/analytics" element={<PublicAnalyticsPage />} />
+                    <Route path="/ideas" element={<IdeasFeedPage />} />
+                    <Route path="/ideas/:id" element={<IdeaDetailsPage />} />
 
                     {/* Authentication Routes */}
                     <Route path="/login" element={<LoginPage />} />
@@ -71,6 +76,14 @@ export const App: React.FC = () => {
                       element={
                         <ProtectedRoute>
                           <ReportProblemPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/ideas/new"
+                      element={
+                        <ProtectedRoute>
+                          <SuggestImprovementPage />
                         </ProtectedRoute>
                       }
                     />

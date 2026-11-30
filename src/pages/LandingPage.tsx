@@ -26,6 +26,7 @@ import {
   FileCheck,
   Workflow,
   Sparkles,
+  Lightbulb,
 } from 'lucide-react';
 
 export const LandingPage: React.FC = () => {
@@ -156,6 +157,16 @@ export const LandingPage: React.FC = () => {
                 leftIcon={<PlusCircle className="w-5 h-5" />}
               >
                 {t('cta.report_problem')}
+              </Button>
+            </Link>
+            <Link to="/ideas">
+              <Button
+                size="lg"
+                variant="secondary"
+                className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40"
+                leftIcon={<Lightbulb className="w-5 h-5 text-amber-300" />}
+              >
+                Community Ideas & Improvements
               </Button>
             </Link>
             <Link to="/explore">

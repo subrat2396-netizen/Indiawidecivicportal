@@ -11,12 +11,14 @@ import analyticsRoutes from './analyticsRoutes';
 import mediaRoutes from './mediaRoutes';
 import hierarchyRoutes from './hierarchyRoutes';
 import escalationRoutes from './escalationRoutes';
+import ideaRoutes from './ideaRoutes';
 
 const router = Router();
 
 router.use('/auth', authRoutes);
 router.use('/cities', cityRoutes);
 router.use('/problems', problemRoutes);
+router.use('/ideas', ideaRoutes);
 router.use('/worker', workerRoutes);
 router.use('/officer', officerRoutes);
 router.use('/admin', adminRoutes);

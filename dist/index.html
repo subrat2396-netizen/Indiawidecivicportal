@@ -12,14 +12,28 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="/assets/index-CmZ9Mgt4.js"></script>
+    <!-- Immediate Theme Initialization to Prevent Flash of Light Theme -->
+    <script>
+      (function() {
+        try {
+          var saved = localStorage.getItem('fmc_theme');
+          var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && systemDark)) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-CACwoZVF.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/vendor-react-C6GThriQ.js">
-    <link rel="modulepreload" crossorigin href="/assets/vendor-icons-BikUPmqx.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-icons-CxuhK3B2.js">
     <link rel="modulepreload" crossorigin href="/assets/vendor-charts-0MUNV1WP.js">
     <link rel="modulepreload" crossorigin href="/assets/vendor-map-C9QnjkIt.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-RkRfOPJB.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-DqE-KwYm.css">
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased selection:bg-civic-100 selection:text-civic-900 min-h-screen">
+  <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-civic-100 selection:text-civic-900 min-h-screen transition-colors">
     <div id="root"></div>
   </body>
 </html>

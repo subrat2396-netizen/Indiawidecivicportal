@@ -25,6 +25,7 @@ import {
   ArrowRight,
   Shield,
   Layers,
+  Lightbulb,
 } from 'lucide-react';
 
 export const CitizenDashboard: React.FC = () => {
@@ -86,6 +87,11 @@ export const CitizenDashboard: React.FC = () => {
           <Link to="/report/new">
             <Button size="lg" className="bg-white text-slate-900 hover:bg-slate-100 shadow-md font-bold" leftIcon={<PlusCircle className="w-5 h-5 text-civic-700" />}>
               Report a Problem
+            </Button>
+          </Link>
+          <Link to="/ideas/new">
+            <Button size="lg" className="bg-amber-500 hover:bg-amber-600 text-white shadow-md font-bold" leftIcon={<Lightbulb className="w-5 h-5 text-amber-100" />}>
+              Suggest Improvement
             </Button>
           </Link>
           <Button
