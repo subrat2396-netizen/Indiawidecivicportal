@@ -113,8 +113,9 @@ export function requireRole(...allowedRoles: string[]) {
 
     // Role category aliases
     const hasRole = allowedRoles.some((role) => {
-      if (role === 'worker') return userRole.startsWith('worker_');
+      if (role === 'worker') return userRole === 'worker' || userRole.startsWith('worker_');
       if (role === 'admin') return userRole === 'dept_admin' || userRole === 'super_admin';
+      if (role === 'officer') return userRole === 'officer' || userRole === 'dept_admin' || userRole === 'super_admin';
       return userRole === role;
     });
 
@@ -142,7 +143,7 @@ export function requireVerifiedWorker(req: Request, res: Response, next: NextFun
     return;
   }
 
-  if (!req.user.role.startsWith('worker_')) {
+  if (!req.user.role.startsWith('worker_') && req.user.role !== 'worker') {
     sendError(res, 'Only field personnel can access worker dispatch actions.', 403);
     return;
   }

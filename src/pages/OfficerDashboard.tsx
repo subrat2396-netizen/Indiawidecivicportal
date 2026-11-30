@@ -15,6 +15,7 @@ import {
   getSeverityBadgeConfig,
   formatRelativeTime,
 } from '@/utils/formatters';
+import { BeforeAfterSlider } from '@/components/evidence/BeforeAfterSlider';
 import {
   UserCheck,
   CheckCircle2,
@@ -27,13 +28,18 @@ import {
   UserPlus,
   Send,
   AlertTriangle,
+  Sparkles,
+  ShieldCheck,
+  Layers,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
 export const OfficerDashboard: React.FC = () => {
   const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState<'triage' | 'reviews'>('triage');
   const [queue, setQueue] = useState<CivicReport[]>([]);
   const [availableWorkers, setAvailableWorkers] = useState<User[]>([]);
+  const [manualReviews, setManualReviews] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Verification / Action Dialog State
@@ -45,15 +51,24 @@ export const OfficerDashboard: React.FC = () => {
   const [actionComment, setActionComment] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const fetchQueue = async () => {
+  // Review Decision State
+  const [selectedReviewForDecision, setSelectedReviewForDecision] = useState<{
+    review: any;
+    decision: 'approve' | 'reject';
+    remarks: string;
+  } | null>(null);
+
+  const fetchDashboardData = async () => {
     setLoading(true);
     try {
-      const [queueRes, workersRes] = await Promise.all([
+      const [queueRes, workersRes, reviewsRes] = await Promise.all([
         departmentService.getPendingVerificationQueue(),
         departmentService.getAvailableWorkers(),
+        departmentService.getManualReviewQueue(),
       ]);
       setQueue(queueRes.data);
       setAvailableWorkers(workersRes.data);
+      setManualReviews(reviewsRes.data || []);
       if (workersRes.data.length > 0) {
         setSelectedWorkerId(workersRes.data[0].id);
       }
@@ -63,7 +78,7 @@ export const OfficerDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchQueue();
+    fetchDashboardData();
   }, []);
 
   const handleOpenAction = (report: CivicReport, type: 'verify' | 'reject' | 'info') => {
@@ -106,7 +121,37 @@ export const OfficerDashboard: React.FC = () => {
         );
       }
       setActionModalType(null);
-      fetchQueue();
+      fetchDashboardData();
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleOpenReviewDecision = (review: any, decision: 'approve' | 'reject') => {
+    setSelectedReviewForDecision({
+      review,
+      decision,
+      remarks:
+        decision === 'approve'
+          ? 'Evidence satisfies municipal engineering standards and completes the work order.'
+          : 'Photographic evidence is ambiguous or incomplete. Recapture on site is required.',
+    });
+  };
+
+  const handleExecuteReviewDecision = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedReviewForDecision) return;
+    setIsProcessing(true);
+    try {
+      await departmentService.reviewResolutionProof(
+        selectedReviewForDecision.review.id || selectedReviewForDecision.review.problemId,
+        selectedReviewForDecision.decision,
+        selectedReviewForDecision.remarks
+      );
+      setSelectedReviewForDecision(null);
+      fetchDashboardData();
+    } catch (err: any) {
+      alert(err?.message || 'Failed to submit review decision.');
     } finally {
       setIsProcessing(false);
     }
@@ -173,8 +218,41 @@ export const OfficerDashboard: React.FC = () => {
           />
         </div>
 
-        {/* Triage Queue Table */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4">
+        {/* Dashboard Section Tabs */}
+        <div className="flex border-b border-slate-200 dark:border-slate-800 text-xs font-semibold gap-3">
+          <button
+            onClick={() => setActiveTab('triage')}
+            className={cn(
+              'pb-3 px-4 border-b-2 transition-colors flex items-center gap-2',
+              activeTab === 'triage'
+                ? 'border-purple-600 text-purple-700 dark:text-purple-300 font-bold'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+            )}
+          >
+            <Clock className="w-4 h-4" />
+            <span>Grievance Triage & Dispatch ({queue.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('reviews')}
+            className={cn(
+              'pb-3 px-4 border-b-2 transition-colors flex items-center gap-2',
+              activeTab === 'reviews'
+                ? 'border-purple-600 text-purple-700 dark:text-purple-300 font-bold'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+            )}
+          >
+            <ShieldCheck className="w-4 h-4 text-cyan-500" />
+            <span>Evidence Verification Review Queue ({manualReviews.length})</span>
+            {manualReviews.length > 0 && (
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            )}
+          </button>
+        </div>
+
+        {/* TAB 1: TRIAGE QUEUE */}
+        {activeTab === 'triage' && (
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -266,6 +344,62 @@ export const OfficerDashboard: React.FC = () => {
             </div>
           )}
         </div>
+        )}
+
+        {/* TAB 2: EVIDENCE VERIFICATION REVIEW QUEUE */}
+        {activeTab === 'reviews' && (
+          <div className="space-y-6">
+            <div className="p-4 rounded-2xl bg-cyan-50/60 dark:bg-cyan-950/30 border border-cyan-200 dark:border-cyan-800/60 text-xs text-cyan-900 dark:text-cyan-200 flex items-start gap-3">
+              <Sparkles className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <div className="font-bold text-sm text-cyan-950 dark:text-cyan-100">
+                  AI-Powered Live Evidence Verification
+                </div>
+                <p className="leading-relaxed text-slate-600 dark:text-slate-300">
+                  Submissions in this queue were flagged by the AI Evidence Verification Engine due to potential synthetic synthesis, missing sensor EXIF, GPS coordinate anomalies, or random challenge evaluation. Inspect Before vs After comparisons below to approve or request recapture.
+                </p>
+              </div>
+            </div>
+
+            {manualReviews.length === 0 ? (
+              <EmptyState
+                title="Evidence Verification Queue Clear"
+                description="All field completion proofs are verified. No suspicious or unreviewed evidence is pending."
+              />
+            ) : (
+              <div className="space-y-6">
+                {manualReviews.map((review) => (
+                  <div key={review.id} className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+                      <div>
+                        <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
+                          #{review.ticketNumber}
+                        </span>{' '}
+                        • <span className="font-semibold text-slate-900 dark:text-white">{review.title}</span>
+                        <span className="text-slate-500 ml-2">
+                          ({review.locality}, Ward {review.ward})
+                        </span>
+                      </div>
+                      {review.assignedWorker && (
+                        <div className="text-slate-500">
+                          Technician: <strong>{review.assignedWorker.name}</strong> ({review.assignedWorker.roleLabel})
+                        </div>
+                      )}
+                    </div>
+
+                    <BeforeAfterSlider
+                      proof={review}
+                      ticketNumber={review.ticketNumber}
+                      isOfficer={true}
+                      onApprove={() => handleOpenReviewDecision(review, 'approve')}
+                      onReject={() => handleOpenReviewDecision(review, 'reject')}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* OFFICER ACTION MODAL */}
@@ -376,6 +510,85 @@ export const OfficerDashboard: React.FC = () => {
                 {actionModalType === 'verify' && 'Confirm & Mobilize Crew'}
                 {actionModalType === 'reject' && 'Confirm Rejection'}
                 {actionModalType === 'info' && 'Send Request'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* OFFICER EVIDENCE DECISION MODAL */}
+      {selectedReviewForDecision && (
+        <Modal
+          isOpen={!!selectedReviewForDecision}
+          onClose={() => setSelectedReviewForDecision(null)}
+          title={
+            <div className="flex items-center gap-2">
+              {selectedReviewForDecision.decision === 'approve' ? (
+                <ShieldCheck className="w-5 h-5 text-emerald-600" />
+              ) : (
+                <AlertTriangle className="w-5 h-5 text-rose-600" />
+              )}
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white capitalize">
+                  {selectedReviewForDecision.decision === 'approve'
+                    ? 'Approve Resolution Proof'
+                    : 'Reject Evidence & Request Recapture'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Ticket #{selectedReviewForDecision.review.ticketNumber} • {selectedReviewForDecision.review.title}
+                </p>
+              </div>
+            </div>
+          }
+        >
+          <form onSubmit={handleExecuteReviewDecision} className="space-y-4 text-xs">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
+              {selectedReviewForDecision.decision === 'approve' ? (
+                <p>
+                  Approving this proof marks the grievance as <strong>Verified Resolved</strong> and permanently seals the photographic evidence into the municipal audit trail.
+                </p>
+              ) : (
+                <p>
+                  Rejecting this proof sends the work order back to the technician with your instructions to recapture authentic live evidence on site.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Official Review Remarks *
+              </label>
+              <textarea
+                rows={3}
+                required
+                value={selectedReviewForDecision.remarks}
+                onChange={(e) =>
+                  setSelectedReviewForDecision({
+                    ...selectedReviewForDecision,
+                    remarks: e.target.value,
+                  })
+                }
+                className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <Button type="button" variant="ghost" onClick={() => setSelectedReviewForDecision(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant={selectedReviewForDecision.decision === 'approve' ? 'primary' : 'outline'}
+                className={
+                  selectedReviewForDecision.decision === 'approve'
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    : 'text-rose-600 border-rose-300 hover:bg-rose-50'
+                }
+                isLoading={isProcessing}
+              >
+                {selectedReviewForDecision.decision === 'approve'
+                  ? 'Confirm Approval'
+                  : 'Confirm Rejection'}
               </Button>
             </div>
           </form>

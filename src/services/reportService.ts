@@ -143,6 +143,7 @@ class ReportService {
             cityId: reportData.location.city.toLowerCase(),
             approxPeopleAffected: reportData.approxPeopleAffected,
             mediaUrls: reportData.mediaUrls,
+            mediaItems: reportData.mediaItems,
           }),
         });
       } catch (e: any) {
@@ -337,6 +338,23 @@ class ReportService {
       await this.uploadResolutionProof(reportId, proof);
     }
     return wrapResponse(true, 'Resolution proof saved successfully.');
+  }
+
+  async disputeResolution(reportId: string, reason: string): Promise<ApiResponse<CivicReport>> {
+    if (!IS_MOCK_MODE) {
+      return await apiFetch<CivicReport>(`/problems/${reportId}/dispute`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      });
+    }
+
+    return this.updateReportStatus(
+      reportId,
+      'reopened',
+      `Citizen disputed resolution: "${reason}"`,
+      'Citizen',
+      'Citizen Reporter'
+    );
   }
 
   async findDuplicateCandidates(params: {

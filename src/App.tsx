@@ -24,6 +24,8 @@ import { NotificationsPage } from '@/pages/NotificationsPage';
 import { WorkerDashboard } from '@/pages/WorkerDashboard';
 import { OfficerDashboard } from '@/pages/OfficerDashboard';
 import { AdminDashboard } from '@/pages/AdminDashboard';
+import { SupervisorDashboard } from '@/pages/SupervisorDashboard';
+import { AdminHierarchyPage } from '@/pages/AdminHierarchyPage';
 import { PublicAnalyticsPage } from '@/pages/PublicAnalyticsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { SettingsPage } from '@/pages/SettingsPage';
@@ -123,10 +125,26 @@ export const App: React.FC = () => {
                       }
                     />
                     <Route
+                      path="/supervisor/dashboard"
+                      element={
+                        <ProtectedRoute allowedRoles={['worker', 'officer', 'admin']}>
+                          <SupervisorDashboard />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
                       path="/admin/dashboard"
                       element={
                         <ProtectedRoute allowedRoles={['admin']}>
                           <AdminDashboard />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/admin/hierarchy"
+                      element={
+                        <ProtectedRoute allowedRoles={['admin', 'officer']}>
+                          <AdminHierarchyPage />
                         </ProtectedRoute>
                       }
                     />

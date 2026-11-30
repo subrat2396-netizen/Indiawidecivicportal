@@ -27,6 +27,16 @@ export class NotificationController {
     return sendSuccess(res, formatted);
   }
 
+  static async getUnreadCount(req: Request, res: Response) {
+    if (!req.user) return sendError(res, 'Authentication required', 401);
+
+    const count = await prisma.notification.count({
+      where: { userId: req.user.id, isRead: false },
+    });
+
+    return sendSuccess(res, { count });
+  }
+
   static async markAsRead(req: Request, res: Response) {
     if (!req.user) return sendError(res, 'Authentication required', 401);
 

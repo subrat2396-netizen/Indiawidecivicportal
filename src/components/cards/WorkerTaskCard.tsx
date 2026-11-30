@@ -21,12 +21,15 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/utils/cn';
+import { SlaCountdownBadge } from '@/components/common/SlaCountdownBadge';
 
 interface WorkerTaskCardProps {
   task: CivicReport;
   onAccept?: (reportId: string) => void;
   onDecline?: (reportId: string) => void;
   onOpenProofModal?: (report: CivicReport) => void;
+  onOpenBeforeEvidenceModal?: (report: CivicReport) => void;
+  onRequestExtension?: (report: CivicReport) => void;
 }
 
 export const WorkerTaskCard: React.FC<WorkerTaskCardProps> = ({
@@ -34,6 +37,8 @@ export const WorkerTaskCard: React.FC<WorkerTaskCardProps> = ({
   onAccept,
   onDecline,
   onOpenProofModal,
+  onOpenBeforeEvidenceModal,
+  onRequestExtension,
 }) => {
   const statusConfig = getStatusBadgeConfig(task.status);
   const severityConfig = getSeverityBadgeConfig(task.severity);
@@ -64,6 +69,15 @@ export const WorkerTaskCard: React.FC<WorkerTaskCardProps> = ({
             >
               {statusConfig.label}
             </span>
+
+            <SlaCountdownBadge
+              resolutionDeadline={task.slaResolutionDeadline}
+              isEscalated={task.isEscalated}
+              escalationLevel={task.currentEscalationLevel}
+              isSlaPaused={task.isSlaPaused}
+              slaPauseReason={task.slaPauseReason}
+              compact
+            />
           </div>
 
           <Link to={`/reports/${task.id}`}>
@@ -134,15 +148,39 @@ export const WorkerTaskCard: React.FC<WorkerTaskCardProps> = ({
             </>
           )}
 
-          {task.status === 'in_progress' && onOpenProofModal && (
-            <Button
-              size="sm"
-              variant="civic"
-              leftIcon={<UploadCloud className="w-3.5 h-3.5" />}
-              onClick={() => onOpenProofModal(task)}
-            >
-              Upload Proof & Mark Resolved
-            </Button>
+          {task.status === 'in_progress' && (
+            <div className="flex items-center gap-2">
+              {onOpenBeforeEvidenceModal && !task.resolutionProof?.beforeImages?.length && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-amber-600 border-amber-300 dark:border-amber-700 hover:bg-amber-50"
+                  onClick={() => onOpenBeforeEvidenceModal(task)}
+                >
+                  Record Before Proof
+                </Button>
+              )}
+              {onRequestExtension && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onRequestExtension(task)}
+                  className="text-slate-600 dark:text-slate-300"
+                >
+                  Request +Time
+                </Button>
+              )}
+              {onOpenProofModal && (
+                <Button
+                  size="sm"
+                  variant="civic"
+                  leftIcon={<UploadCloud className="w-3.5 h-3.5" />}
+                  onClick={() => onOpenProofModal(task)}
+                >
+                  Submit Completion Proof
+                </Button>
+              )}
+            </div>
           )}
 
           {task.status === 'resolved' && (

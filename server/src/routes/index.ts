@@ -9,6 +9,8 @@ import newsRoutes from './newsRoutes';
 import notificationRoutes from './notificationRoutes';
 import analyticsRoutes from './analyticsRoutes';
 import mediaRoutes from './mediaRoutes';
+import hierarchyRoutes from './hierarchyRoutes';
+import escalationRoutes from './escalationRoutes';
 
 const router = Router();
 
@@ -22,5 +24,7 @@ router.use('/news', newsRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/analytics', analyticsRoutes);
 router.use('/media', mediaRoutes);
+router.use('/hierarchy', hierarchyRoutes);
+router.use('/escalation', escalationRoutes);
 
 export default router;

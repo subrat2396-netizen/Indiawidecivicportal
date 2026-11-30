@@ -160,4 +160,172 @@ export class OfficerController {
 
     return sendSuccess(res, formatted);
   }
+
+  static async getManualReviewQueue(req: Request, res: Response) {
+    const reviews = await prisma.resolutionProof.findMany({
+      where: {
+        verificationStatus: { in: ['needs_review', 'pending'] },
+      },
+      include: {
+        problem: {
+          include: {
+            city: true,
+            department: true,
+            assignedWorker: true,
+            media: true,
+          },
+        },
+      },
+      orderBy: { completedAt: 'desc' },
+    });
+
+    const formatted = reviews.map((r) => ({
+      id: r.id,
+      problemId: r.problemId,
+      ticketNumber: r.problem.ticketNumber,
+      title: r.problem.title,
+      category: r.problem.category,
+      severity: r.problem.severity,
+      status: r.problem.status,
+      city: r.problem.city.name,
+      locality: r.problem.locality,
+      ward: r.problem.ward,
+      assignedWorker: r.problem.assignedWorker
+        ? {
+            id: r.problem.assignedWorker.id,
+            name: r.problem.assignedWorker.name,
+            roleLabel: r.problem.assignedWorker.roleLabel,
+          }
+        : undefined,
+      beforeImages: JSON.parse(r.beforeImagesJson || '[]'),
+      afterImages: JSON.parse(r.afterImagesJson || '[]'),
+      beforeProofType: r.beforeProofType,
+      afterProofType: r.afterProofType,
+      beforeCapturedAt: r.beforeCapturedAt?.toISOString(),
+      afterCapturedAt: r.afterCapturedAt?.toISOString(),
+      beforeLat: r.beforeLat,
+      beforeLng: r.beforeLng,
+      afterLat: r.afterLat,
+      afterLng: r.afterLng,
+      beforeSha256: r.beforeSha256,
+      afterSha256: r.afterSha256,
+      verificationStatus: r.verificationStatus,
+      verificationNotes: r.verificationNotes,
+      aiResolutionScore: r.aiResolutionScore,
+      aiFraudScore: r.aiFraudScore,
+      aiFraudAssessment: r.aiFraudAssessment ? JSON.parse(r.aiFraudAssessment) : null,
+      challengePrompt: r.challengePrompt,
+      challengePassed: r.challengePassed,
+      workerNotes: r.workerNotes,
+      materialsUsed: r.materialsUsed,
+      completedAt: r.completedAt.toISOString(),
+    }));
+
+    return sendSuccess(res, formatted);
+  }
+
+  static async reviewResolutionProof(req: Request, res: Response) {
+    if (!req.user) return sendError(res, 'Authentication required', 401);
+
+    const { id } = req.params; // problemId or proofId
+    const { decision, remarks } = req.body; // 'approve' | 'reject' | 'request_recapture'
+
+    if (!decision || !['approve', 'reject', 'request_recapture'].includes(decision)) {
+      return sendError(res, 'Valid decision (approve, reject, request_recapture) is required.', 400);
+    }
+
+    const proof = await prisma.resolutionProof.findFirst({
+      where: {
+        OR: [{ id }, { problemId: id }],
+      },
+      include: { problem: true },
+    });
+
+    if (!proof) return sendError(res, 'Resolution proof not found', 404);
+
+    if (decision === 'approve') {
+      const updatedProof = await prisma.resolutionProof.update({
+        where: { id: proof.id },
+        data: {
+          verificationStatus: 'verified',
+          verifiedByUserId: req.user.id,
+          reviewedAt: new Date(),
+          verificationNotes: remarks || `Manually verified & approved by Officer ${req.user.name}.`,
+        },
+      });
+
+      await prisma.problem.update({
+        where: { id: proof.problemId },
+        data: { status: 'resolved' },
+      });
+
+      await prisma.problemStatusHistory.create({
+        data: {
+          problemId: proof.problemId,
+          status: 'resolved',
+          title: 'Evidence Manually Approved by Civic Officer',
+          description: `Resolution evidence reviewed and approved by Officer ${req.user.name}. Notes: "${remarks || 'All standards satisfied.'}"`,
+          actorRole: 'Civic Officer',
+          actorName: req.user.name,
+          actorUserId: req.user.id,
+        },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          action: 'EVIDENCE_MANUALLY_APPROVED',
+          targetId: proof.problemId,
+          targetType: 'report',
+          actorName: req.user.name,
+          actorRole: req.user.roleLabel,
+          actorUserId: req.user.id,
+          details: `Officer approved resolution evidence for Ticket #${proof.problem.ticketNumber}`,
+        },
+      });
+
+      return sendSuccess(res, updatedProof, 'Evidence approved and ticket marked resolved.');
+    } else {
+      // Reject or request recapture
+      const updatedProof = await prisma.resolutionProof.update({
+        where: { id: proof.id },
+        data: {
+          verificationStatus: 'rejected',
+          reviewedAt: new Date(),
+          verificationNotes: remarks || `Rejected by Officer ${req.user.name}. Recapture required.`,
+        },
+      });
+
+      // Put problem back in progress for worker to re-attempt or re-capture
+      await prisma.problem.update({
+        where: { id: proof.problemId },
+        data: { status: 'in_progress' },
+      });
+
+      await prisma.problemStatusHistory.create({
+        data: {
+          problemId: proof.problemId,
+          status: 'in_progress',
+          title: 'Evidence Rejected — Recapture Requested',
+          description: `Officer ${req.user.name} rejected completion proof. Reason: "${remarks || 'Unclear evidence or incomplete repair.'}". Assigned back to field worker.`,
+          actorRole: 'Civic Officer',
+          actorName: req.user.name,
+          actorUserId: req.user.id,
+        },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          action: 'EVIDENCE_MANUALLY_REJECTED',
+          targetId: proof.problemId,
+          targetType: 'report',
+          actorName: req.user.name,
+          actorRole: req.user.roleLabel,
+          actorUserId: req.user.id,
+          details: `Officer rejected resolution evidence for Ticket #${proof.problem.ticketNumber}: "${remarks}"`,
+        },
+      });
+
+      return sendSuccess(res, updatedProof, 'Evidence rejected and returned to worker for fresh capture.');
+    }
+  }
 }

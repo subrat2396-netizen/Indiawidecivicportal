@@ -158,3 +158,73 @@ export async function uploadMedia(file: File): Promise<string> {
 
   return res.data.url;
 }
+
+export interface LiveCameraUploadParams {
+  file: File | Blob;
+  filename?: string;
+  isLiveCapture: boolean;
+  capturedAt?: string;
+  capturedLat?: number;
+  capturedLng?: number;
+  expectedLat?: number;
+  expectedLng?: number;
+  challengeCode?: string;
+  beforeFilename?: string;
+}
+
+export interface LiveCameraUploadResult {
+  url: string;
+  filename: string;
+  sha256Hash: string;
+  isLiveCapture: boolean;
+  capturedAt?: string;
+  capturedLat?: number;
+  capturedLng?: number;
+  verificationStatus: 'verified' | 'needs_review' | 'unverified';
+  aiAssessment?: any;
+}
+
+/**
+ * Uploads live camera capture evidence with cryptographic timestamp, GPS tags,
+ * and optional challenge parameters for AI fraud assessment.
+ */
+export async function uploadLiveCameraMedia(
+  params: LiveCameraUploadParams
+): Promise<LiveCameraUploadResult> {
+  if (IS_MOCK_MODE) {
+    await simulateLatency(500);
+    const mockHash = 'mock_sha256_' + Math.random().toString(36).substring(2, 10);
+    return {
+      url: URL.createObjectURL(params.file),
+      filename: params.filename || 'live_capture.jpg',
+      sha256Hash: mockHash,
+      isLiveCapture: params.isLiveCapture,
+      capturedAt: params.capturedAt || new Date().toISOString(),
+      capturedLat: params.capturedLat,
+      capturedLng: params.capturedLng,
+      verificationStatus: params.isLiveCapture ? 'verified' : 'unverified',
+    };
+  }
+
+  const formData = new FormData();
+  formData.append(
+    'file',
+    params.file,
+    params.filename || `live_capture_${Date.now()}.jpg`
+  );
+  formData.append('isLiveCapture', String(params.isLiveCapture));
+  if (params.capturedAt) formData.append('capturedAt', params.capturedAt);
+  if (params.capturedLat !== undefined) formData.append('capturedLat', String(params.capturedLat));
+  if (params.capturedLng !== undefined) formData.append('capturedLng', String(params.capturedLng));
+  if (params.expectedLat !== undefined) formData.append('expectedLat', String(params.expectedLat));
+  if (params.expectedLng !== undefined) formData.append('expectedLng', String(params.expectedLng));
+  if (params.challengeCode) formData.append('challengeCode', params.challengeCode);
+  if (params.beforeFilename) formData.append('beforeFilename', params.beforeFilename);
+
+  const res = await apiFetch<LiveCameraUploadResult>('/media/upload-live', {
+    method: 'POST',
+    body: formData,
+  });
+
+  return res.data;
+}

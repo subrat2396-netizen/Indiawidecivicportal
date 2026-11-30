@@ -13,6 +13,7 @@ router.post('/', authenticateToken, validateBody(createProblemSchema), ProblemCo
 router.get('/:id', optionalAuth, ProblemController.getProblemById);
 router.post('/:id/upvote', authenticateToken, ProblemController.toggleUpvote);
 router.post('/:id/reopen', authenticateToken, ProblemController.requestReopening);
+router.post('/:id/dispute', authenticateToken, ProblemController.disputeResolution);
 router.post('/:id/rating', authenticateToken, ProblemController.submitRating);
 
 // Administrative Problem Merge

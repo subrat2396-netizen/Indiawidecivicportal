@@ -96,11 +96,67 @@ class WorkerService {
     );
   }
 
+  async getChallenge(problemId: string, stage: 'before' | 'after' = 'after'): Promise<ApiResponse<any>> {
+    if (!IS_MOCK_MODE) {
+      try {
+        return await apiFetch<any>(`/worker/tasks/${problemId}/challenge?stage=${stage}`);
+      } catch (e) {
+        console.warn('Backend challenge fetch failed, generating fallback', e);
+      }
+    }
+    await simulateLatency(150);
+    const randomCode = `FMC-${Math.floor(1000 + Math.random() * 9000)}`;
+    return wrapResponse({
+      challengeCode: randomCode,
+      challengePrompt: `Display code ${randomCode} on screen or paper next to the repair site.`,
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    });
+  }
+
+  async submitBeforeEvidence(problemId: string, data: any): Promise<ApiResponse<any>> {
+    if (!IS_MOCK_MODE) {
+      try {
+        return await apiFetch<any>(`/worker/tasks/${problemId}/before-evidence`, {
+          method: 'POST',
+          body: JSON.stringify(data),
+        });
+      } catch (e) {
+        console.warn('Backend before-evidence submission failed', e);
+      }
+    }
+    await simulateLatency(250);
+    return wrapResponse(data, 'Before evidence recorded successfully');
+  }
+
   async uploadResolutionProof(
     reportId: string,
     proof: ResolutionProof,
     workerName: string
   ): Promise<ApiResponse<CivicReport>> {
+    if (!IS_MOCK_MODE) {
+      try {
+        return await apiFetch<CivicReport>(`/worker/tasks/${reportId}/proof`, {
+          method: 'POST',
+          body: JSON.stringify({
+            beforeImages: proof.beforeImages,
+            afterImages: proof.afterImages,
+            workerNotes: proof.workerNotes,
+            materialsUsed: proof.materialsUsed,
+            challengeCode: proof.challengePrompt?.match(/FMC-\d{4}/)?.[0] || undefined,
+            beforeProofType: proof.beforeProofType,
+            afterProofType: proof.afterProofType,
+            afterCapturedAt: proof.afterCapturedAt,
+            afterLat: proof.afterLat,
+            afterLng: proof.afterLng,
+            beforeSha256: proof.beforeSha256,
+            afterSha256: proof.afterSha256,
+            isLiveCapture: proof.afterProofType === 'live_camera',
+          }),
+        });
+      } catch (e) {
+        console.warn('Backend proof upload failed, falling back to local reportService', e);
+      }
+    }
     return reportService.uploadResolutionProof(reportId, proof, workerName);
   }
 

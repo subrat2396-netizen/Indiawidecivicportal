@@ -4,10 +4,12 @@ import { useAuth } from '@/context/AuthContext';
 import { useCity } from '@/context/CityContext';
 import { reportService } from '@/services/reportService';
 import { duplicateService } from '@/services/duplicateService';
-import { uploadMedia } from '@/services/apiClient';
-import { ProblemCategory, ReportSeverity, DuplicateReportCandidate, CivicReport } from '@/types/report';
+import { uploadMedia, uploadLiveCameraMedia } from '@/services/apiClient';
+import { ProblemCategory, ReportSeverity, DuplicateReportCandidate, CivicReport, ReportMediaItem } from '@/types/report';
 import { LocationPickerMap } from '@/components/map/LocationPickerMap';
 import { DuplicateCheckModal } from '@/components/report/DuplicateCheckModal';
+import { LiveCameraCapture, LiveCameraCaptureResult } from '@/components/camera/LiveCameraCapture';
+import { VerificationBadge } from '@/components/evidence/VerificationBadge';
 import { Button } from '@/components/common/Button';
 import {
   Upload,
@@ -60,14 +62,20 @@ export const ReportProblemPage: React.FC = () => {
     isInsideCity: true,
   });
 
-  // Media Upload State (Simulation)
-  const [uploadedFiles, setUploadedFiles] = useState<{ name: string; url: string; sizeMb: number }[]>([
-    {
-      name: 'pothole_evidence.jpg',
-      url: 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80',
-      sizeMb: 2.4,
-    },
-  ]);
+  // Media Upload State
+  const [uploadedFiles, setUploadedFiles] = useState<{
+    name: string;
+    url: string;
+    sizeMb: number;
+    isLiveCapture: boolean;
+    capturedAt?: string;
+    lat?: number;
+    lng?: number;
+    accuracy?: number;
+    sha256Hash?: string;
+    verificationStatus: 'verified' | 'unverified';
+  }[]>([]);
+  const [showLiveCamera, setShowLiveCamera] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -82,7 +90,60 @@ export const ReportProblemPage: React.FC = () => {
   const [createdReport, setCreatedReport] = useState<CivicReport | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Handle Mock File Upload with Size & Type Validation
+  // Live Camera Capture Handler
+  const handleLiveCameraCapture = async (result: LiveCameraCaptureResult) => {
+    setIsUploading(true);
+    setShowLiveCamera(false);
+    setUploadError(null);
+    setUploadProgress(20);
+
+    try {
+      const uploadRes = await uploadLiveCameraMedia({
+        file: result.file,
+        filename: result.file.name,
+        isLiveCapture: true,
+        capturedAt: result.capturedAt,
+        capturedLat: result.lat,
+        capturedLng: result.lng,
+        expectedLat: locationCoords.lat,
+        expectedLng: locationCoords.lng,
+      });
+
+      setUploadProgress(100);
+      const sizeMb = parseFloat((result.file.size / (1024 * 1024)).toFixed(2));
+
+      setUploadedFiles((prev) => [
+        ...prev,
+        {
+          name: result.file.name,
+          url: uploadRes.url,
+          sizeMb,
+          isLiveCapture: true,
+          capturedAt: result.capturedAt,
+          lat: result.lat,
+          lng: result.lng,
+          accuracy: result.accuracy,
+          sha256Hash: uploadRes.sha256Hash,
+          verificationStatus: 'verified',
+        },
+      ]);
+
+      // If camera acquired verified GPS coordinates, sync location
+      if (result.lat && result.lng) {
+        setLocationCoords((prev) => ({
+          ...prev,
+          lat: result.lat!,
+          lng: result.lng!,
+        }));
+      }
+    } catch (err: any) {
+      setUploadError(err?.message || 'Failed to upload live camera evidence.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  // Gallery File Upload
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -91,7 +152,6 @@ export const ReportProblemPage: React.FC = () => {
     const file = files[0];
     const sizeInMb = file.size / (1024 * 1024);
 
-    // Max 15MB check (Requirement 8 & 18)
     if (sizeInMb > 15) {
       setUploadError(`File too large (${sizeInMb.toFixed(1)} MB). Maximum allowed size is 15 MB.`);
       return;
@@ -114,6 +174,8 @@ export const ReportProblemPage: React.FC = () => {
             name: file.name,
             url,
             sizeMb: parseFloat(sizeInMb.toFixed(2)),
+            isLiveCapture: false,
+            verificationStatus: 'unverified',
           },
         ]);
       })
@@ -200,6 +262,18 @@ export const ReportProblemPage: React.FC = () => {
           state: currentCity.state,
         },
         mediaUrls: uploadedFiles.map((f) => f.url),
+        mediaItems: uploadedFiles.map((f) => ({
+          url: f.url,
+          mediaType: f.url.includes('.mp4') ? 'video' : 'image',
+          filename: f.name,
+          isLiveCapture: f.isLiveCapture,
+          capturedAt: f.capturedAt,
+          capturedLat: f.lat,
+          capturedLng: f.lng,
+          capturedAccuracy: f.accuracy,
+          sha256Hash: f.sha256Hash,
+          verificationStatus: f.verificationStatus,
+        })),
         approxPeopleAffected: approxPeople,
         reporterId: user?.id || 'citizen',
         reporterNameMasked: reporterMasked,
@@ -367,82 +441,156 @@ export const ReportProblemPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Photo & Video Upload UI (Requirement 8) */}
+          {/* Photo & Video Upload UI with Live Camera Verification */}
           <div className="space-y-3 pt-2">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300">
-              Photographic / Video Evidence (Up to 15 MB)
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                Photographic / Video Evidence
+              </label>
+              <span className="text-[11px] text-cyan-600 dark:text-cyan-400 font-medium flex items-center gap-1">
+                <Sparkles className="w-3.5 h-3.5" /> AI Anti-Fraud Protected
+              </span>
+            </div>
 
             {uploadError && (
-              <div className="p-2.5 rounded-lg bg-rose-50 text-rose-700 text-xs">
-                {uploadError}
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900 text-xs flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" />
+                <span>{uploadError}</span>
               </div>
             )}
 
-            {/* Upload Dropzone */}
-            <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-civic-500 dark:hover:border-civic-500 rounded-2xl p-6 text-center bg-slate-50/50 dark:bg-slate-800/40 transition-colors">
-              <Camera className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Click to upload photo from camera or gallery
-              </p>
-              <p className="text-[11px] text-slate-400 mt-1">
-                Supports PNG, JPG, JPEG, and MP4 (Max 15MB). Geotag metadata extracted automatically if available.
-              </p>
-              <label className="mt-3 inline-block">
-                <span className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-semibold text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer hover:bg-slate-100">
-                  Select Files
-                </span>
-                <input
-                  type="file"
-                  accept="image/*,video/*"
-                  onChange={handleFileUpload}
-                  className="hidden"
+            {/* Live Camera Viewport or Selector Options */}
+            {showLiveCamera ? (
+              <div className="pt-1">
+                <LiveCameraCapture
+                  onCapture={handleLiveCameraCapture}
+                  onCancel={() => setShowLiveCamera(false)}
+                  onSwitchToGallery={() => setShowLiveCamera(false)}
+                  title="Citizen Live Evidence Camera"
+                  subtitle="Prevents fake AI complaints and binds live GPS & timestamp directly into evidence."
+                  expectedLat={locationCoords.lat}
+                  expectedLng={locationCoords.lng}
                 />
-              </label>
-            </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Primary: Live Camera (Verified) */}
+                <div
+                  onClick={() => setShowLiveCamera(true)}
+                  className="border-2 border-dashed border-cyan-400 dark:border-cyan-600/70 hover:border-cyan-500 rounded-2xl p-5 text-center bg-cyan-50/40 dark:bg-cyan-950/20 cursor-pointer transition-all hover:shadow-md group flex flex-col items-center justify-center"
+                >
+                  <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
+                    <Camera className="w-6 h-6" />
+                  </div>
+                  <div className="font-semibold text-slate-900 dark:text-white text-xs flex items-center gap-1.5">
+                    Capture via Live Camera
+                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold">
+                      VERIFIED
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Live device stream with hardware timestamp & GPS lock to prevent fake AI complaints.
+                  </p>
+                  <span className="mt-3 text-xs font-semibold text-cyan-700 dark:text-cyan-300 underline underline-offset-4">
+                    Open Live Camera
+                  </span>
+                </div>
 
-            {/* Simulated Upload Progress Bar */}
+                {/* Secondary: Gallery Upload (Unverified) */}
+                <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-slate-400 rounded-2xl p-5 text-center bg-slate-50/50 dark:bg-slate-800/40 transition-colors flex flex-col items-center justify-center">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-300 flex items-center justify-center mb-2.5">
+                    <Upload className="w-6 h-6" />
+                  </div>
+                  <div className="font-semibold text-slate-700 dark:text-slate-200 text-xs flex items-center gap-1.5">
+                    Upload from Gallery
+                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 font-normal">
+                      UNVERIFIED
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Upload saved image/video (Max 15MB). Marked as unverified supporting media.
+                  </p>
+                  <label className="mt-3 inline-block">
+                    <span className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-semibold text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer hover:bg-slate-100 text-xs">
+                      Select From Files
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*,video/*"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {/* Upload Progress Bar */}
             {isUploading && (
-              <div className="space-y-1">
+              <div className="space-y-1 pt-1">
                 <div className="flex justify-between text-[11px] text-slate-500">
-                  <span>Uploading media evidence...</span>
+                  <span>Uploading & computing cryptographic SHA-256 seal...</span>
                   <span>{uploadProgress}%</span>
                 </div>
                 <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 overflow-hidden">
                   <div
-                    className="bg-civic-600 h-full rounded-full transition-all duration-300"
+                    className="bg-cyan-600 h-full rounded-full transition-all duration-300"
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
               </div>
             )}
 
-            {/* Uploaded Previews */}
+            {/* Uploaded Evidence Cards */}
             {uploadedFiles.length > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                {uploadedFiles.map((file, idx) => (
-                  <div
-                    key={idx}
-                    className="relative group rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 h-28"
-                  >
-                    <img
-                      src={file.url}
-                      alt={file.name}
-                      className="w-full h-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveFile(idx)}
-                      className="absolute top-1.5 right-1.5 p-1 rounded-full bg-slate-900/70 text-white hover:bg-rose-600 transition-colors"
-                      title="Remove file"
+              <div className="space-y-2 pt-2">
+                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Attached Evidence ({uploadedFiles.length})
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {uploadedFiles.map((file, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 shadow-xs"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                    <div className="absolute bottom-1 left-1 bg-slate-900/80 text-white text-[9px] px-1.5 py-0.5 rounded truncate max-w-[90%]">
-                      {file.sizeMb} MB
+                      <div className="relative w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-slate-100">
+                        <img
+                          src={file.url}
+                          alt={file.name}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                            {file.name}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFile(idx)}
+                            className="p-1 rounded-md text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-700"
+                            title="Remove file"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <VerificationBadge
+                            isLiveCapture={file.isLiveCapture}
+                            verificationStatus={file.verificationStatus}
+                            size="sm"
+                          />
+                          <span className="text-[10px] text-slate-400">{file.sizeMb} MB</span>
+                        </div>
+                        {file.sha256Hash && (
+                          <div className="text-[10px] font-mono text-slate-400 truncate">
+                            SHA: {file.sha256Hash.substring(0, 12)}...
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </div>

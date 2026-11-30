@@ -22,8 +22,9 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   if (allowedRoles && user) {
     const isAllowed = allowedRoles.some((role) => {
-      if (role === 'worker') return user.role.startsWith('worker_');
+      if (role === 'worker') return user.role === 'worker' || user.role.startsWith('worker_');
       if (role === 'admin') return user.role === 'dept_admin' || user.role === 'super_admin';
+      if (role === 'officer') return user.role === 'officer' || user.role === 'dept_admin' || user.role === 'super_admin';
       return user.role === role;
     });
 

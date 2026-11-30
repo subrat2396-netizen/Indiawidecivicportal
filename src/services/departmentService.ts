@@ -188,6 +188,34 @@ class DepartmentService {
     await simulateLatency(150);
     return wrapResponse(this.auditLogs);
   }
+
+  async getManualReviewQueue(): Promise<ApiResponse<any[]>> {
+    if (!IS_MOCK_MODE) {
+      try {
+        return await apiFetch<any[]>('/officer/reviews');
+      } catch (e) {
+        console.warn('Backend officer reviews queue fetch failed', e);
+        return wrapResponse([]);
+      }
+    }
+    await simulateLatency(200);
+    return wrapResponse([]);
+  }
+
+  async reviewResolutionProof(
+    proofIdOrProblemId: string,
+    decision: 'approve' | 'reject' | 'request_recapture',
+    remarks: string
+  ): Promise<ApiResponse<any>> {
+    if (!IS_MOCK_MODE) {
+      return await apiFetch<any>(`/officer/reviews/${proofIdOrProblemId}/decision`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, remarks }),
+      });
+    }
+    await simulateLatency(250);
+    return wrapResponse({ success: true, decision });
+  }
 }
 
 export const departmentService = new DepartmentService();

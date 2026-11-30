@@ -45,9 +45,79 @@ export interface TimelineEntry {
   isPublic: boolean;
 }
 
+export interface ReportMediaItem {
+  id?: string;
+  url: string;
+  mediaType: string;
+  filename?: string;
+  sizeBytes?: number;
+  isLiveCapture?: boolean;
+  capturedAt?: string;
+  capturedLat?: number;
+  capturedLng?: number;
+  capturedAccuracy?: number;
+  sha256Hash?: string;
+  aiFraudScore?: number;
+  verificationStatus?: 'verified' | 'unverified' | 'needs_review' | 'suspicious';
+  aiAssessment?: AiFraudAssessment;
+}
+
+export interface AiFraudAssessment {
+  fraudRiskScore: number;
+  isSuspicious: boolean;
+  confidence: number;
+  resolutionScore: number;
+  verdict: 'VERIFIED' | 'NEEDS_MANUAL_REVIEW';
+  riskFactors: string[];
+  positiveIndicators: string[];
+  summary: string;
+  metadataAnalysis: {
+    hasValidTimestamp: boolean;
+    isRecentCapture: boolean;
+    timeDeltaMinutes?: number;
+    gpsDistanceMeters?: number;
+    gpsMatch: boolean;
+    sha256Hash: string;
+  };
+  challengeVerification?: {
+    codeProvided?: string;
+    codeMatched: boolean;
+    notes?: string;
+  };
+}
+
+export interface LiveEvidenceChallenge {
+  id: string;
+  problemId: string;
+  workerId: string;
+  challengeCode: string;
+  challengePrompt: string;
+  stage: 'before' | 'after';
+  expiresAt: string;
+  isCompleted: boolean;
+}
+
 export interface ResolutionProof {
+  id?: string;
   beforeImages: string[];
   afterImages: string[];
+  beforeProofType?: 'live_camera' | 'gallery';
+  afterProofType?: 'live_camera' | 'gallery';
+  beforeCapturedAt?: string;
+  afterCapturedAt?: string;
+  beforeLat?: number;
+  beforeLng?: number;
+  afterLat?: number;
+  afterLng?: number;
+  beforeSha256?: string;
+  afterSha256?: string;
+  verificationStatus?: 'pending' | 'verified' | 'needs_review' | 'rejected';
+  verificationNotes?: string;
+  aiResolutionScore?: number;
+  aiFraudScore?: number;
+  aiFraudAssessment?: AiFraudAssessment;
+  challengePrompt?: string;
+  challengePassed?: boolean;
   workerNotes?: string;
   materialsUsed?: string;
   completedAt?: string;
@@ -68,6 +138,29 @@ export interface WorkerFeedback {
   moderationStatus: 'approved' | 'under_review' | 'flagged';
 }
 
+export interface ComplaintEscalationItem {
+  id: string;
+  fromDesignation?: string;
+  toDesignation?: string;
+  escalationLevel: number;
+  reason: string;
+  escalatedAt: string;
+}
+
+export interface ExtensionRequestItem {
+  id: string;
+  problemId?: string;
+  ticketNumber?: string;
+  requestedHours: number;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewNotes?: string;
+  workerName?: string;
+  reviewedByName?: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
+
 export interface CivicReport {
   id: string;
   ticketNumber: string; // e.g. "BLR-2026-89421"
@@ -78,14 +171,38 @@ export interface CivicReport {
   status: ReportStatus;
   location: ReportLocation;
   mediaUrls: string[];
+  mediaItems?: ReportMediaItem[];
   approxPeopleAffected?: number;
   reporterId: string;
   reporterNameMasked: string; // "A**** K****" to protect citizen privacy
   isReporterAnonymous: boolean;
   department: string;
+  departmentId?: string;
   assignedWorkerId?: string;
   assignedWorkerName?: string;
   assignedWorkerTrade?: string;
+  assignedWorker?: {
+    id: string;
+    name: string;
+    phone?: string;
+    roleLabel?: string;
+    designation?: string;
+    supervisorName?: string;
+  };
+  escalatedToUser?: {
+    id: string;
+    name: string;
+    roleLabel: string;
+    designation?: string;
+  };
+  slaResolutionDeadline?: string;
+  slaNextEscalationDeadline?: string;
+  currentEscalationLevel?: number;
+  isSlaPaused?: boolean;
+  slaPauseReason?: string;
+  totalPausedMinutes?: number;
+  escalations?: ComplaintEscalationItem[];
+  extensionRequests?: ExtensionRequestItem[];
   assignedAt?: string;
   upvotesCount: number;
   hasUserUpvoted?: boolean;

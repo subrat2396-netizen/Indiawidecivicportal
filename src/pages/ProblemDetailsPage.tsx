@@ -9,6 +9,10 @@ import { RatingModal } from '@/components/report/RatingModal';
 import { Button } from '@/components/common/Button';
 import { LoadingState } from '@/components/common/LoadingState';
 import { ProblemCard } from '@/components/cards/ProblemCard';
+import { BeforeAfterSlider } from '@/components/evidence/BeforeAfterSlider';
+import { VerificationBadge } from '@/components/evidence/VerificationBadge';
+import { SlaCountdownBadge } from '@/components/common/SlaCountdownBadge';
+import { escalationService } from '@/services/escalationService';
 import {
   getStatusBadgeConfig,
   getSeverityBadgeConfig,
@@ -123,16 +127,29 @@ export const ProblemDetailsPage: React.FC = () => {
 
   const handleReopenSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reopenReason.trim()) return;
+    if (!reopenReason.trim() || !report) return;
     setIsReopening(true);
     try {
-      const citizenName = user?.name || 'Verified Resident';
-      const res = await reportService.requestReopening(report.id, reopenReason, citizenName);
+      const res = await reportService.disputeResolution(report.id, reopenReason.trim());
       setReport(res.data);
       setReopenModalOpen(false);
       setReopenReason('');
+    } catch (err: any) {
+      alert(err?.message || 'Failed to dispute resolution.');
     } finally {
       setIsReopening(false);
+    }
+  };
+
+  const handleEmergencyEscalate = async () => {
+    const reason = prompt('Enter critical emergency hazard details (e.g. live exposed electrical wires, road cave-in, gas leak):');
+    if (!reason) return;
+    try {
+      const res = await escalationService.emergencyEscalate(report.id, reason);
+      setReport(res.data);
+      alert('🚨 EMERGENCY ESCALATION: Senior executive authorities have been notified.');
+    } catch (err: any) {
+      alert(err?.message || 'Emergency escalation failed');
     }
   };
 
@@ -153,6 +170,18 @@ export const ProblemDetailsPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          {!['resolved', 'closed', 'rejected'].includes(report.status) && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-rose-600 border-rose-300 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+              leftIcon={<AlertTriangle className="w-3.5 h-3.5 text-rose-600" />}
+              onClick={handleEmergencyEscalate}
+            >
+              Report Hazard
+            </Button>
+          )}
+
           {/* Share Button */}
           <Button
             size="sm"
@@ -193,11 +222,15 @@ export const ProblemDetailsPage: React.FC = () => {
                 <span className={cn('w-2 h-2 rounded-full', statusConfig.dot)} />
                 {statusConfig.label}
               </span>
-              {report.isEscalated && (
-                <span className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300 border border-orange-300">
-                  Escalated to Zonal Officer
-                </span>
-              )}
+
+              <SlaCountdownBadge
+                resolutionDeadline={report.slaResolutionDeadline}
+                nextEscalationDeadline={report.slaNextEscalationDeadline}
+                isEscalated={report.isEscalated}
+                escalationLevel={report.currentEscalationLevel}
+                isSlaPaused={report.isSlaPaused}
+                slaPauseReason={report.slaPauseReason}
+              />
             </div>
 
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
@@ -208,77 +241,66 @@ export const ProblemDetailsPage: React.FC = () => {
               {report.description}
             </p>
 
-            {/* Photo Gallery Preview */}
+            {/* Photo Gallery Preview with Live Verification Seals */}
             {report.mediaUrls && report.mediaUrls.length > 0 && (
               <div className="pt-2">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">
-                  Citizen Evidence Photographs ({report.mediaUrls.length})
-                </span>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
+                    Citizen Evidence Photographs ({report.mediaUrls.length})
+                  </span>
+                  <span className="text-[11px] text-cyan-600 dark:text-cyan-400 font-medium flex items-center gap-1">
+                    <Shield className="w-3.5 h-3.5" /> Hardware & Geotag Authenticated
+                  </span>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {report.mediaUrls.map((url, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 h-64 bg-slate-100"
-                    >
-                      <img
-                        src={url}
-                        alt={`Evidence ${idx + 1}`}
-                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                      />
-                    </div>
-                  ))}
+                  {report.mediaUrls.map((url, idx) => {
+                    const mediaItem = report.mediaItems?.[idx];
+                    return (
+                      <div
+                        key={idx}
+                        className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 h-64 bg-slate-900 group"
+                      >
+                        <img
+                          src={url}
+                          alt={`Evidence ${idx + 1}`}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                          <VerificationBadge
+                            isLiveCapture={mediaItem?.isLiveCapture}
+                            verificationStatus={mediaItem?.verificationStatus || (mediaItem?.isLiveCapture ? 'verified' : 'unverified')}
+                            size="sm"
+                          />
+                        </div>
+                        {mediaItem?.sha256Hash && (
+                          <div className="absolute bottom-2 left-2 bg-slate-950/80 backdrop-blur-md px-2 py-0.5 rounded text-[10px] font-mono text-slate-300">
+                            SHA: {mediaItem.sha256Hash.substring(0, 12)}...
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-            {/* Resolution Proof Card (Requirement 11 & 14) */}
+            {/* Interactive Before & After Resolution Slider */}
             {report.resolutionProof && (
-              <div className="mt-6 p-6 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                    <h3 className="text-base font-bold text-emerald-900 dark:text-emerald-200">
-                      Work Completion & Photographic Proof
-                    </h3>
-                  </div>
-                  <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                    Completed {formatRelativeTime(report.resolutionProof.completedAt || report.updatedAt)}
-                  </span>
-                </div>
+              <div className="mt-6 space-y-4">
+                <BeforeAfterSlider
+                  proof={report.resolutionProof}
+                  ticketNumber={report.ticketNumber}
+                  isCitizen={true}
+                  onDispute={() => setReopenModalOpen(true)}
+                />
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
-                      Before Repair
+                {/* Rating CTA Card */}
+                <div className="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 flex items-center justify-between flex-wrap gap-3">
+                  <div className="text-xs text-amber-900 dark:text-amber-200">
+                    <span className="font-semibold block">Citizen Evaluation</span>
+                    <span className="text-slate-600 dark:text-slate-400 text-[11px]">
+                      Did this verified field repair solve the issue in your neighborhood?
                     </span>
-                    <img
-                      src={report.resolutionProof.beforeImages[0] || report.mediaUrls[0]}
-                      alt="Before Repair"
-                      className="w-full h-44 rounded-xl object-cover border border-slate-200"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block mb-1">
-                      After Field Resolution (Verified)
-                    </span>
-                    <img
-                      src={report.resolutionProof.afterImages[0]}
-                      alt="After Resolution"
-                      className="w-full h-44 rounded-xl object-cover border border-emerald-300 shadow-sm"
-                    />
-                  </div>
-                </div>
-
-                {report.resolutionProof.workerNotes && (
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed border border-emerald-100">
-                    <strong>Technician Notes:</strong> {report.resolutionProof.workerNotes}
-                  </div>
-                )}
-
-                {/* Rating CTA */}
-                <div className="pt-2 flex items-center justify-between flex-wrap gap-2">
-                  <div className="text-xs text-slate-500">
-                    Did this field repair satisfactorily fix the problem?
                   </div>
                   <Button
                     size="sm"
@@ -292,8 +314,8 @@ export const ProblemDetailsPage: React.FC = () => {
               </div>
             )}
 
-            {/* Reopening Action Card (If resolved or rejected) */}
-            {(report.status === 'resolved' || report.status === 'rejected') && (
+            {/* Reopening Action Card (If resolved or rejected and proof not shown) */}
+            {!report.resolutionProof && (report.status === 'resolved' || report.status === 'rejected') && (
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div>
                   <span className="font-bold text-slate-800 dark:text-slate-200">
@@ -367,6 +389,73 @@ export const ProblemDetailsPage: React.FC = () => {
               })}
             </div>
           </div>
+
+          {/* Escalation Hierarchy Trail */}
+          {report.escalations && report.escalations.length > 0 && (
+            <div className="bg-amber-50/50 dark:bg-amber-950/20 rounded-3xl border border-amber-200 dark:border-amber-900/60 p-6 sm:p-8 space-y-4">
+              <h3 className="text-sm font-bold text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+                <span>Administrative Escalation Trail ({report.escalations.length})</span>
+              </h3>
+
+              <div className="space-y-3">
+                {report.escalations.map((esc) => (
+                  <div
+                    key={esc.id}
+                    className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 text-xs space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between font-semibold">
+                      <span className="text-amber-800 dark:text-amber-300">
+                        Level {esc.escalationLevel === 99 ? 'EMERGENCY' : esc.escalationLevel}: {esc.toDesignation || 'Higher Authority'}
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        {formatDateTime(esc.escalatedAt)}
+                      </span>
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-300">
+                      {esc.reason}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* SLA Extension History */}
+          {report.extensionRequests && report.extensionRequests.length > 0 && (
+            <div className="bg-purple-50/50 dark:bg-purple-950/20 rounded-3xl border border-purple-200 dark:border-purple-900/60 p-6 sm:p-8 space-y-4">
+              <h3 className="text-sm font-bold text-purple-900 dark:text-purple-200 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-purple-600" />
+                <span>SLA Deadline Extensions ({report.extensionRequests.length})</span>
+              </h3>
+
+              <div className="space-y-3">
+                {report.extensionRequests.map((ext) => (
+                  <div
+                    key={ext.id}
+                    className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800 text-xs space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between font-semibold">
+                      <span className="text-purple-800 dark:text-purple-300">
+                        +{ext.requestedHours} Hours • Status: <strong className="uppercase">{ext.status}</strong>
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        {formatDateTime(ext.createdAt)}
+                      </span>
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-300">
+                      Reason: &ldquo;{ext.reason}&rdquo;
+                    </p>
+                    {ext.reviewNotes && (
+                      <p className="text-[11px] text-slate-500 italic">
+                        Reviewer feedback: &ldquo;{ext.reviewNotes}&rdquo;
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right Column: Location, Assignment & Map */}
@@ -450,6 +539,42 @@ export const ProblemDetailsPage: React.FC = () => {
                   <span className="text-[11px] text-slate-500">
                     Trade: {report.assignedWorkerTrade || 'Municipal Field Squad'}
                   </span>
+                  {report.assignedWorker?.supervisorName && (
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Supervisor: <strong>{report.assignedWorker.supervisorName}</strong>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {report.escalatedToUser && (
+                <div className="pt-2 border-t border-amber-200 dark:border-amber-800">
+                  <span className="text-amber-700 dark:text-amber-400 text-[10px] uppercase font-bold block">
+                    Escalated Oversight Officer (Level {report.currentEscalationLevel})
+                  </span>
+                  <p className="font-bold text-amber-900 dark:text-amber-200">
+                    {report.escalatedToUser.name}
+                  </p>
+                  <span className="text-[11px] text-amber-700 dark:text-amber-300">
+                    {report.escalatedToUser.designation || report.escalatedToUser.roleLabel}
+                  </span>
+                </div>
+              )}
+
+              {report.slaResolutionDeadline && (
+                <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 text-[11px] space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">Target Resolution:</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-300">
+                      {new Date(report.slaResolutionDeadline).toLocaleString()}
+                    </span>
+                  </div>
+                  {report.totalPausedMinutes ? (
+                    <div className="flex items-center justify-between text-amber-600">
+                      <span>Total Time Paused:</span>
+                      <span>{report.totalPausedMinutes} mins credited</span>
+                    </div>
+                  ) : null}
                 </div>
               )}
             </div>

@@ -20,7 +20,8 @@ import {
   LogOut,
   User,
   ShieldCheck,
-  ChevronDown
+  ChevronDown,
+  Building,
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
@@ -193,6 +194,26 @@ export const Navbar: React.FC = () => {
                           <LayoutDashboard className="w-4 h-4 text-slate-400" />
                           <span>My Dashboard</span>
                         </Link>
+                        {(isOfficer || isAdmin || user?.designation?.canSupervise || user?.role === 'supervisor' || user?.role === 'officer') && (
+                          <Link
+                            to="/supervisor/dashboard"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-amber-700 dark:text-amber-400 font-medium"
+                          >
+                            <ShieldCheck className="w-4 h-4 text-amber-600" />
+                            <span>Supervisor & Escalations</span>
+                          </Link>
+                        )}
+                        {(isAdmin || isOfficer) && (
+                          <Link
+                            to="/admin/hierarchy"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-civic-700 dark:text-civic-400 font-medium"
+                          >
+                            <Building className="w-4 h-4 text-civic-600" />
+                            <span>Hierarchy & Teams</span>
+                          </Link>
+                        )}
                         <Link
                           to="/my-reports"
                           onClick={() => setUserDropdownOpen(false)}

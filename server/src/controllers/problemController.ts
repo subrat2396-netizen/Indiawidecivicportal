@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../config/prisma';
 import { sendSuccess, sendError } from '../utils/response';
 import { isCoordinateWithinBoundary, calculateDistanceMeters } from '../utils/geo';
+import { AssignmentService } from '../services/assignmentService';
 
 export const createProblemSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters'),
@@ -98,34 +99,72 @@ export class ProblemController {
       },
     });
 
-    // Save media records
-    if (data.mediaUrls && data.mediaUrls.length > 0) {
+    // Save media records with live verification metadata
+    let hasLiveVerifiedEvidence = false;
+    if (data.mediaItems && Array.isArray(data.mediaItems) && data.mediaItems.length > 0) {
+      await prisma.problemMedia.createMany({
+        data: data.mediaItems.map((item: any) => {
+          if (item.isLiveCapture) hasLiveVerifiedEvidence = true;
+          return {
+            problemId: problem.id,
+            url: item.url,
+            mediaType: item.url.includes('.mp4') ? 'video' : 'image',
+            filename: item.filename,
+            sizeBytes: item.sizeBytes,
+            isLiveCapture: !!item.isLiveCapture,
+            capturedAt: item.capturedAt ? new Date(item.capturedAt) : null,
+            capturedLat: item.capturedLat,
+            capturedLng: item.capturedLng,
+            capturedAccuracy: item.capturedAccuracy,
+            sha256Hash: item.sha256Hash,
+            aiFraudScore: item.aiFraudScore,
+            aiAnalysisJson: item.aiAssessment ? JSON.stringify(item.aiAssessment) : null,
+            verificationStatus: item.verificationStatus || (item.isLiveCapture ? 'verified' : 'unverified'),
+          };
+        }),
+      });
+    } else if (data.mediaUrls && data.mediaUrls.length > 0) {
       await prisma.problemMedia.createMany({
         data: data.mediaUrls.map((url: string) => ({
           problemId: problem.id,
           url,
           mediaType: url.includes('.mp4') ? 'video' : 'image',
+          isLiveCapture: false,
+          verificationStatus: 'unverified',
         })),
       });
     }
 
     // Initial Audit Timeline Entry (Requirement 14)
+    const verificationNote = hasLiveVerifiedEvidence
+      ? 'Citizen attached cryptographically sealed live camera evidence with verified GPS geolocation.'
+      : 'Citizen submitted grievance report. Media unverified (gallery source).';
+
     await prisma.problemStatusHistory.create({
       data: {
         problemId: problem.id,
         status: 'submitted',
         title: 'Problem Report Logged',
-        description: `Citizen submitted grievance with location coordinates. Auto-routed to ${department ? department.name : 'Central Triage Cell'}.`,
+        description: `Citizen submitted grievance with location coordinates. ${verificationNote} Auto-routed to ${department ? department.name : 'Central Triage Cell'}.`,
         actorRole: 'Citizen',
         actorName: maskedName,
         actorUserId: req.user.id,
       },
     });
 
+    // Auto-assignment & SLA Deadline Engine
+    let assignedProblem: any = problem;
+    try {
+      const autoAssigned = await AssignmentService.autoAssignComplaint(problem.id);
+      if (autoAssigned) assignedProblem = autoAssigned;
+    } catch (assignErr) {
+      console.warn('Auto-assignment notice:', assignErr);
+    }
+
     return sendSuccess(
       res,
       {
-        ...problem,
+        ...assignedProblem,
         ticketNumber,
       },
       `Report registered successfully under Ticket #${ticketNumber}`,
@@ -236,11 +275,26 @@ export class ProblemController {
         state: p.city?.state || 'Karnataka',
       },
       mediaUrls: p.media.map((m) => m.url),
+      mediaItems: p.media.map((m) => ({
+        id: m.id,
+        url: m.url,
+        mediaType: m.mediaType,
+        isLiveCapture: m.isLiveCapture,
+        capturedAt: m.capturedAt?.toISOString(),
+        sha256Hash: m.sha256Hash,
+        verificationStatus: m.verificationStatus,
+      })),
       approxPeopleAffected: p.approxPeopleAffected,
       reporterNameMasked: p.reporterNameMasked,
       department: p.department?.name || 'General Municipal Services',
       upvotesCount: p.upvotesCount,
       hasUserUpvoted: req.user ? (p.votes ? p.votes.length > 0 : false) : false,
+      slaResolutionDeadline: p.slaResolutionDeadline?.toISOString(),
+      slaNextEscalationDeadline: p.slaNextEscalationDeadline?.toISOString(),
+      currentEscalationLevel: p.currentEscalationLevel,
+      isEscalated: p.isEscalated,
+      isSlaPaused: p.isSlaPaused,
+      slaPauseReason: p.slaPauseReason,
       createdAt: p.createdAt.toISOString(),
       updatedAt: p.updatedAt.toISOString(),
     }));
@@ -262,7 +316,25 @@ export class ProblemController {
         timeline: { orderBy: { timestamp: 'asc' } },
         resolutionProof: true,
         feedback: true,
-        assignedWorker: true,
+        assignedWorker: {
+          include: {
+            designation: true,
+            supervisor: { select: { id: true, name: true, phone: true, roleLabel: true } },
+          },
+        },
+        escalatedToUser: {
+          include: { designation: true },
+        },
+        escalations: {
+          orderBy: { escalatedAt: 'desc' },
+        },
+        extensionRequests: {
+          include: {
+            worker: { select: { id: true, name: true, roleLabel: true } },
+            reviewedBy: { select: { id: true, name: true, roleLabel: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+        },
         votes: req.user ? { where: { userId: req.user.id } } : false,
       },
     });
@@ -288,11 +360,69 @@ export class ProblemController {
         state: problem.city?.state || 'Karnataka',
       },
       mediaUrls: problem.media.map((m) => m.url),
+      mediaItems: problem.media.map((m) => ({
+        id: m.id,
+        url: m.url,
+        mediaType: m.mediaType,
+        isLiveCapture: m.isLiveCapture,
+        capturedAt: m.capturedAt?.toISOString(),
+        capturedLat: m.capturedLat,
+        capturedLng: m.capturedLng,
+        capturedAccuracy: m.capturedAccuracy,
+        sha256Hash: m.sha256Hash,
+        aiFraudScore: m.aiFraudScore,
+        aiAnalysisJson: m.aiAnalysisJson ? JSON.parse(m.aiAnalysisJson) : null,
+        verificationStatus: m.verificationStatus,
+      })),
       approxPeopleAffected: problem.approxPeopleAffected,
       reporterNameMasked: problem.reporterNameMasked,
       department: problem.department?.name || 'Municipal Engineering',
+      departmentId: problem.departmentId,
       assignedWorkerName: problem.assignedWorker?.name,
       assignedWorkerTrade: problem.assignedWorker?.roleLabel,
+      assignedWorker: problem.assignedWorker
+        ? {
+            id: problem.assignedWorker.id,
+            name: problem.assignedWorker.name,
+            phone: problem.assignedWorker.phone,
+            roleLabel: problem.assignedWorker.roleLabel,
+            designation: problem.assignedWorker.designation?.title,
+            supervisorName: problem.assignedWorker.supervisor?.name,
+          }
+        : null,
+      escalatedToUser: problem.escalatedToUser
+        ? {
+            id: problem.escalatedToUser.id,
+            name: problem.escalatedToUser.name,
+            roleLabel: problem.escalatedToUser.roleLabel,
+            designation: problem.escalatedToUser.designation?.title,
+          }
+        : null,
+      slaResolutionDeadline: problem.slaResolutionDeadline?.toISOString(),
+      slaNextEscalationDeadline: problem.slaNextEscalationDeadline?.toISOString(),
+      currentEscalationLevel: problem.currentEscalationLevel,
+      isSlaPaused: problem.isSlaPaused,
+      slaPauseReason: problem.slaPauseReason,
+      totalPausedMinutes: problem.totalPausedMinutes,
+      escalations: problem.escalations.map((e) => ({
+        id: e.id,
+        fromDesignation: e.fromDesignation,
+        toDesignation: e.toDesignation,
+        escalationLevel: e.escalationLevel,
+        reason: e.reason,
+        escalatedAt: e.escalatedAt.toISOString(),
+      })),
+      extensionRequests: problem.extensionRequests.map((ext) => ({
+        id: ext.id,
+        requestedHours: ext.requestedHours,
+        reason: ext.reason,
+        status: ext.status,
+        reviewNotes: ext.reviewerRemarks,
+        workerName: ext.worker?.name,
+        reviewedByName: ext.reviewedBy?.name,
+        createdAt: ext.createdAt.toISOString(),
+        reviewedAt: ext.reviewedAt?.toISOString(),
+      })),
       upvotesCount: problem.upvotesCount,
       hasUserUpvoted: req.user ? (problem.votes ? problem.votes.length > 0 : false) : false,
       isEscalated: problem.isEscalated,
@@ -311,9 +441,30 @@ export class ProblemController {
       })),
       resolutionProof: problem.resolutionProof
         ? {
+            id: problem.resolutionProof.id,
             beforeImages: JSON.parse(problem.resolutionProof.beforeImagesJson || '[]'),
             afterImages: JSON.parse(problem.resolutionProof.afterImagesJson || '[]'),
+            beforeProofType: problem.resolutionProof.beforeProofType,
+            afterProofType: problem.resolutionProof.afterProofType,
+            beforeCapturedAt: problem.resolutionProof.beforeCapturedAt?.toISOString(),
+            afterCapturedAt: problem.resolutionProof.afterCapturedAt?.toISOString(),
+            beforeLat: problem.resolutionProof.beforeLat,
+            beforeLng: problem.resolutionProof.beforeLng,
+            afterLat: problem.resolutionProof.afterLat,
+            afterLng: problem.resolutionProof.afterLng,
+            beforeSha256: problem.resolutionProof.beforeSha256,
+            afterSha256: problem.resolutionProof.afterSha256,
+            verificationStatus: problem.resolutionProof.verificationStatus,
+            verificationNotes: problem.resolutionProof.verificationNotes,
+            aiResolutionScore: problem.resolutionProof.aiResolutionScore,
+            aiFraudScore: problem.resolutionProof.aiFraudScore,
+            aiFraudAssessment: problem.resolutionProof.aiFraudAssessment
+              ? JSON.parse(problem.resolutionProof.aiFraudAssessment)
+              : null,
+            challengePrompt: problem.resolutionProof.challengePrompt,
+            challengePassed: problem.resolutionProof.challengePassed,
             workerNotes: problem.resolutionProof.workerNotes,
+            materialsUsed: problem.resolutionProof.materialsUsed,
             completedAt: problem.resolutionProof.completedAt.toISOString(),
           }
         : undefined,
@@ -465,5 +616,64 @@ export class ProblemController {
     });
 
     return sendSuccess(res, rating, 'Worker resolution evaluation recorded.');
+  }
+
+  static async disputeResolution(req: Request, res: Response) {
+    if (!req.user) return sendError(res, 'Authentication required', 401);
+
+    const { id } = req.params;
+    const { reason } = req.body;
+
+    if (!reason || !reason.trim()) {
+      return sendError(res, 'A clear reason for disputing the resolution is required.', 400);
+    }
+
+    const problem = await prisma.problem.findUnique({
+      where: { id },
+      include: { resolutionProof: true },
+    });
+
+    if (!problem) return sendError(res, 'Problem report not found', 404);
+
+    if (problem.status !== 'resolved' && problem.status !== 'closed') {
+      return sendError(res, 'Only resolved or closed complaints can be disputed.', 400);
+    }
+
+    // Update problem status back to reopened
+    const updated = await prisma.problem.update({
+      where: { id },
+      data: {
+        status: 'reopened',
+        reopenReason: reason.trim(),
+        reopenedCount: problem.reopenedCount + 1,
+        isEscalated: problem.reopenedCount >= 1, // Escalate if reopened multiple times
+      },
+    });
+
+    // Mark resolutionProof as disputed / needs_review
+    if (problem.resolutionProof) {
+      await prisma.resolutionProof.update({
+        where: { id: problem.resolutionProof.id },
+        data: {
+          verificationStatus: 'needs_review',
+          verificationNotes: `Citizen disputed resolution: "${reason.trim()}"`,
+        },
+      });
+    }
+
+    // Add Audit Timeline Entry
+    await prisma.problemStatusHistory.create({
+      data: {
+        problemId: problem.id,
+        status: 'reopened',
+        title: 'Resolution Disputed — "Still Not Resolved"',
+        description: `Citizen reported issue remains unresolved. Reason: "${reason.trim()}". Re-queued for officer review & field inspection.`,
+        actorRole: 'Citizen',
+        actorName: req.user.name,
+        actorUserId: req.user.id,
+      },
+    });
+
+    return sendSuccess(res, updated, 'Resolution disputed. Complaint has been reopened for municipal review.');
   }
 }

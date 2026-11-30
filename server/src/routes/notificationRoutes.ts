@@ -5,6 +5,7 @@ import { authenticateToken } from '../middleware/auth';
 const router = Router();
 
 router.get('/', authenticateToken, NotificationController.getNotifications);
+router.get('/unread-count', authenticateToken, NotificationController.getUnreadCount);
 router.patch('/:id/read', authenticateToken, NotificationController.markAsRead);
 router.post('/mark-all-read', authenticateToken, NotificationController.markAllAsRead);
 router.get('/preferences', authenticateToken, NotificationController.getPreferences);

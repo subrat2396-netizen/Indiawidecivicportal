@@ -57,6 +57,18 @@ class NotificationService {
     return wrapResponse(true);
   }
 
+  async getUnreadCount(): Promise<number> {
+    if (!IS_MOCK_MODE) {
+      try {
+        const res = await apiFetch<{ count: number }>('/notifications/unread-count');
+        return res.data.count;
+      } catch (e) {
+        // Fallback
+      }
+    }
+    return this.notifications.filter((n) => !n.isRead).length;
+  }
+
   async getPreferences(): Promise<ApiResponse<NotificationPreferences>> {
     await simulateLatency(80);
     try {
