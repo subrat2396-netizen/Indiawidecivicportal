@@ -138,29 +138,29 @@ export const SupervisorDashboard: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-6 sm:py-8 px-3 sm:px-6 lg:px-8 w-full min-w-0">
+      <div className="max-w-7xl mx-auto space-y-6 w-full min-w-0">
         {/* Top Header Card */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+        <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs w-full min-w-0">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full min-w-0">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 mb-1 flex-wrap">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 shrink-0">
                   {user?.designation?.title || user?.roleLabel || 'Field Supervisor'}
                 </span>
-                <span className="text-xs text-slate-500 font-medium">
+                <span className="text-xs text-slate-500 font-medium truncate">
                   {user?.department || 'Municipal Public Works'}
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white break-words">
                 Supervisory & Escalation Console
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 break-words">
                 Oversee team workload, authorize SLA extension requests, and intervene on breached municipal tickets.
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <Button
                 variant="outline"
                 size="sm"
@@ -179,7 +179,7 @@ export const SupervisorDashboard: React.FC = () => {
           </div>
 
           {/* Quick Metrics KPI Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-6 pt-6 border-t border-slate-100 dark:border-slate-800">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-6 pt-6 border-t border-slate-100 dark:border-slate-800 w-full min-w-0">
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
               <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
                 <span>Team Members</span>
@@ -233,7 +233,7 @@ export const SupervisorDashboard: React.FC = () => {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex border-b border-slate-200 dark:border-slate-800 space-x-4">
+        <div className="flex border-b border-slate-200 dark:border-slate-800 space-x-4 overflow-x-auto scrollbar-none w-full min-w-0 pb-0.5">
           <button
             onClick={() => setActiveTab('escalated')}
             className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors ${

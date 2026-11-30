@@ -71,24 +71,24 @@ export const AdminDashboard: React.FC = () => {
   const criticalCount = departmentQueue.filter((r) => r.severity === 'critical').length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 w-full min-w-0">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
-        <div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800 w-full min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200">
+            <span className="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 shrink-0">
               <Building className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white break-words">
               Municipal Commission Administration Console
             </h1>
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 break-words">
             Administrator: <strong>{user?.name || 'Chief Municipal Admin'}</strong> • Urban Governance & Accreditation Directorate
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <span className="text-xs px-3 py-1.5 rounded-xl font-bold bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200 border border-emerald-300">
             Super Administrator Tier
           </span>
@@ -96,7 +96,7 @@ export const AdminDashboard: React.FC = () => {
       </div>
 
       {/* Admin Performance Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full min-w-0">
         <StatCard
           label="Active Municipal Reports"
           value={departmentQueue.length}
@@ -124,8 +124,8 @@ export const AdminDashboard: React.FC = () => {
       </div>
 
       {/* Admin Tabs */}
-      <div className="space-y-4">
-        <div className="flex border-b border-slate-200 dark:border-slate-800 text-xs font-semibold gap-2">
+      <div className="space-y-4 w-full min-w-0">
+        <div className="flex border-b border-slate-200 dark:border-slate-800 text-xs font-semibold gap-2 overflow-x-auto scrollbar-none w-full min-w-0 pb-0.5">
           <button
             onClick={() => setActiveTab('workload')}
             className={`pb-3 px-4 border-b-2 transition-colors flex items-center gap-2 ${

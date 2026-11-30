@@ -68,9 +68,9 @@ export const ProblemCard: React.FC<ProblemCardProps> = ({
   };
 
   return (
-    <div className="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-civic-hover transition-all flex flex-col overflow-hidden">
+    <div className="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-civic-hover transition-all flex flex-col overflow-hidden w-full min-w-0">
       {/* Thumbnail or Category Banner */}
-      <div className="relative h-44 w-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+      <div className="relative h-44 w-full bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0">
         {report.mediaUrls && report.mediaUrls.length > 0 ? (
           <img
             src={report.mediaUrls[0]}
@@ -116,37 +116,37 @@ export const ProblemCard: React.FC<ProblemCardProps> = ({
       </div>
 
       {/* Card Body */}
-      <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-        <div className="space-y-2">
+      <div className="p-4 flex-1 flex flex-col justify-between space-y-3 min-w-0">
+        <div className="space-y-2 min-w-0">
           {/* Category & Date */}
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-semibold text-civic-700 dark:text-civic-400 flex items-center gap-1">
+          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 gap-2 min-w-0">
+            <span className="font-semibold text-civic-700 dark:text-civic-400 flex items-center gap-1 truncate min-w-0">
               {categoryInfo.label}
             </span>
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-1 shrink-0">
               <Clock className="w-3 h-3 text-slate-400" />
               {formatRelativeTime(report.createdAt)}
             </span>
           </div>
 
           {/* Title */}
-          <Link to={`/reports/${report.id}`}>
-            <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white line-clamp-2 group-hover:text-civic-600 dark:group-hover:text-civic-400 transition-colors leading-snug">
+          <Link to={`/reports/${report.id}`} className="block min-w-0">
+            <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white line-clamp-2 group-hover:text-civic-600 dark:group-hover:text-civic-400 transition-colors leading-snug break-words">
               {report.title}
             </h3>
           </Link>
 
           {/* Description (if not compact) */}
           {!compact && (
-            <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed break-words">
               {report.description}
             </p>
           )}
 
           {/* Location & Landmark */}
-          <div className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400 pt-1">
+          <div className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400 pt-1 min-w-0">
             <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-            <span className="line-clamp-1">
+            <span className="line-clamp-1 break-words min-w-0 flex-1">
               {report.location.locality ? `${report.location.locality}, ` : ''}{report.location.city}
               {report.location.district && report.location.district !== report.location.city
                 ? ` (${report.location.district} Dist.)`
@@ -157,7 +157,7 @@ export const ProblemCard: React.FC<ProblemCardProps> = ({
         </div>
 
         {/* Bottom Actions */}
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 flex-wrap min-w-0">
           {/* Upvote Button */}
           <button
             onClick={handleUpvote}

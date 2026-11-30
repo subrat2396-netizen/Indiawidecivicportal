@@ -59,23 +59,23 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-4">
+    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-xs w-full">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16 gap-2 sm:gap-4 w-full min-w-0">
           {/* Logo & Brand Wordmark */}
-          <div className="flex items-center gap-6">
-            <Link to="/" className="flex items-center gap-2.5 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-civic-700 to-teal-700 text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <div className="flex items-center gap-2 sm:gap-4 md:gap-5 min-w-0 shrink">
+            <Link to="/" className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-civic-700 to-teal-700 text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform shrink-0">
+                <svg viewBox="0 0 24 24" width="20" height="20" className="sm:w-[22px] sm:h-[22px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                   <polyline points="9 22 9 12 15 12 15 22"></polyline>
                 </svg>
               </div>
               <div className="flex flex-col">
-                <span className="font-extrabold text-lg sm:text-xl tracking-tight text-slate-900 dark:text-white leading-none">
+                <span className="font-extrabold text-base sm:text-lg md:text-xl tracking-tight text-slate-900 dark:text-white leading-none">
                   Fix My <span className="text-civic-600 dark:text-civic-400">City</span>
                 </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium tracking-wide">
+                <span className="text-[9px] sm:text-[10px] text-slate-500 dark:text-slate-400 font-medium tracking-wide">
                   INDIA CIVIC PORTAL
                 </span>
               </div>
@@ -84,29 +84,29 @@ export const Navbar: React.FC = () => {
             {/* Prominent City Selector */}
             <button
               onClick={() => setCityModalOpen(true)}
-              className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700/80 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors shadow-2xs"
+              className="hidden md:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700/80 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors shadow-2xs min-w-0 max-w-[150px] lg:max-w-[210px]"
               title="Click to change your current city or ward"
             >
               <MapPin className="w-3.5 h-3.5 text-civic-600 shrink-0" />
-              <div className="text-left leading-tight">
-                <div className="flex items-center gap-1">
-                  <span className="font-bold text-slate-900 dark:text-white">{currentCity.name}</span>
+              <div className="text-left leading-tight min-w-0 flex-1">
+                <div className="flex items-center gap-1 min-w-0">
+                  <span className="font-bold text-slate-900 dark:text-white truncate">{currentCity.name}</span>
                   {currentCity.type && (
-                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-civic-100 text-civic-800 dark:bg-civic-900 dark:text-civic-300 font-medium">
+                    <span className="text-[9px] px-1 py-0.2 rounded bg-civic-100 text-civic-800 dark:bg-civic-900 dark:text-civic-300 font-medium shrink-0 hidden sm:inline">
                       {currentCity.type}
                     </span>
                   )}
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal truncate">
                   {currentCity.district} District{selectedLocality ? ` • ${selectedLocality.name}` : ''}
                 </div>
               </div>
-              <ChevronDown className="w-3 h-3 text-slate-400 ml-0.5" />
+              <ChevronDown className="w-3 h-3 text-slate-400 ml-0.5 shrink-0" />
             </button>
           </div>
 
           {/* Center Navigation Links (Desktop) */}
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 shrink-0">
             {navLinks.map((link) => {
               const Icon = link.icon;
               const isActive = location.pathname === link.path;
@@ -114,13 +114,13 @@ export const Navbar: React.FC = () => {
                 <Link
                   key={link.path}
                   to={link.path}
-                  className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                  className={`px-2 xl:px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                     isActive
                       ? 'bg-civic-50 text-civic-700 dark:bg-civic-950 dark:text-civic-300'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{link.label}</span>
                 </Link>
               );
@@ -128,9 +128,9 @@ export const Navbar: React.FC = () => {
           </nav>
 
           {/* Right Header Actions */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Quick Report Issue CTA */}
-            <Link to="/report/new" className="hidden sm:inline-flex">
+            <Link to="/report/new" className="hidden xl:inline-flex">
               <Button size="sm" variant="primary" leftIcon={<PlusCircle className="w-4 h-4" />}>
                 {t('cta.report_problem')}
               </Button>

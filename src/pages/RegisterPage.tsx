@@ -172,32 +172,32 @@ export const RegisterPage: React.FC = () => {
   });
 
   return (
-    <div className="min-h-[85vh] py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-3xl mx-auto space-y-8">
+    <div className="min-h-[85vh] py-8 sm:py-12 px-3 sm:px-6 lg:px-8 w-full min-w-0">
+      <div className="max-w-3xl mx-auto space-y-6 sm:space-y-8 w-full min-w-0">
         {/* Progress Tracker */}
-        <div className="flex items-center justify-between text-xs font-semibold px-4">
-          <div className={`flex items-center gap-1.5 ${step >= 1 ? 'text-civic-700 dark:text-civic-300' : 'text-slate-400'}`}>
+        <div className="flex items-center justify-between text-xs font-semibold px-2 sm:px-4 w-full min-w-0 overflow-x-auto scrollbar-none pb-1">
+          <div className={`flex items-center gap-1.5 shrink-0 ${step >= 1 ? 'text-civic-700 dark:text-civic-300' : 'text-slate-400'}`}>
             <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${step >= 1 ? 'bg-civic-700 text-white' : 'bg-slate-200 text-slate-600'}`}>
               1
             </span>
             <span className="hidden sm:inline">Select Role</span>
           </div>
-          <div className="w-12 h-0.5 bg-slate-200 dark:bg-slate-800" />
-          <div className={`flex items-center gap-1.5 ${step >= 2 ? 'text-civic-700 dark:text-civic-300' : 'text-slate-400'}`}>
+          <div className="w-8 sm:w-12 h-0.5 bg-slate-200 dark:bg-slate-800 shrink-0" />
+          <div className={`flex items-center gap-1.5 shrink-0 ${step >= 2 ? 'text-civic-700 dark:text-civic-300' : 'text-slate-400'}`}>
             <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${step >= 2 ? 'bg-civic-700 text-white' : 'bg-slate-200 text-slate-600'}`}>
               2
             </span>
             <span className="hidden sm:inline">Role Details</span>
           </div>
-          <div className="w-12 h-0.5 bg-slate-200 dark:bg-slate-800" />
-          <div className={`flex items-center gap-1.5 ${step >= 3 ? 'text-civic-700 dark:text-civic-300' : 'text-slate-400'}`}>
+          <div className="w-8 sm:w-12 h-0.5 bg-slate-200 dark:bg-slate-800 shrink-0" />
+          <div className={`flex items-center gap-1.5 shrink-0 ${step >= 3 ? 'text-civic-700 dark:text-civic-300' : 'text-slate-400'}`}>
             <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${step >= 3 ? 'bg-civic-700 text-white' : 'bg-slate-200 text-slate-600'}`}>
               3
             </span>
             <span className="hidden sm:inline">OTP Verification</span>
           </div>
-          <div className="w-12 h-0.5 bg-slate-200 dark:bg-slate-800" />
-          <div className={`flex items-center gap-1.5 ${step >= 4 ? 'text-civic-700 dark:text-civic-300' : 'text-slate-400'}`}>
+          <div className="w-8 sm:w-12 h-0.5 bg-slate-200 dark:bg-slate-800 shrink-0" />
+          <div className={`flex items-center gap-1.5 shrink-0 ${step >= 4 ? 'text-civic-700 dark:text-civic-300' : 'text-slate-400'}`}>
             <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${step >= 4 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
               4
             </span>
@@ -207,7 +207,7 @@ export const RegisterPage: React.FC = () => {
 
         {/* STEP 1: ROLE SELECTION */}
         {step === 1 && (
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl p-8 space-y-6">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl p-5 sm:p-8 space-y-6 w-full min-w-0">
             <div className="text-center space-y-2 max-w-xl mx-auto">
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
                 Choose Your Civic Role

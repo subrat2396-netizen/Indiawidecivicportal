@@ -61,44 +61,44 @@ export const CitizenDashboard: React.FC = () => {
   const resolvedCount = myReports.filter((r) => r.status === 'resolved').length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 w-full min-w-0">
       {/* Welcome Banner */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-civic-900 via-civic-800 to-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xl">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-civic-700/80 text-civic-200 border border-civic-600">
+      <div className="p-5 sm:p-7 lg:p-8 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-civic-900 via-civic-800 to-slate-900 text-white flex flex-col xl:flex-row xl:items-center justify-between gap-6 shadow-xl w-full min-w-0 overflow-hidden">
+        <div className="space-y-2 flex-1 min-w-0">
+          <div className="flex items-center flex-wrap gap-2 min-w-0">
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-civic-700/80 text-civic-200 border border-civic-600 shrink-0">
               Citizen Portal
             </span>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-300 break-words min-w-0">
               Active Region: <strong className="text-white">{currentCity.name}</strong>
               {selectedLocality && ` (${selectedLocality.name})`}
             </span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight break-words">
             Namaste, {user?.name || 'Citizen'}!
           </h1>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed break-words">
             Track your submitted neighborhood issues, monitor field team dispatch, and review resolution progress in real time.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <Link to="/report/new">
-            <Button size="lg" className="bg-white text-slate-900 hover:bg-slate-100 shadow-md font-bold" leftIcon={<PlusCircle className="w-5 h-5 text-civic-700" />}>
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full xl:w-auto">
+          <Link to="/report/new" className="w-full sm:w-auto flex-1 sm:flex-initial">
+            <Button size="md" className="w-full sm:w-auto sm:h-11 sm:px-5 bg-white text-slate-900 hover:bg-slate-100 shadow-md font-bold text-xs sm:text-sm" leftIcon={<PlusCircle className="w-4 h-4 text-civic-700 shrink-0" />}>
               Report a Problem
             </Button>
           </Link>
-          <Link to="/ideas/new">
-            <Button size="lg" className="bg-amber-500 hover:bg-amber-600 text-white shadow-md font-bold" leftIcon={<Lightbulb className="w-5 h-5 text-amber-100" />}>
+          <Link to="/ideas/new" className="w-full sm:w-auto flex-1 sm:flex-initial">
+            <Button size="md" className="w-full sm:w-auto sm:h-11 sm:px-5 bg-amber-500 hover:bg-amber-600 text-white shadow-md font-bold text-xs sm:text-sm" leftIcon={<Lightbulb className="w-4 h-4 text-amber-100 shrink-0" />}>
               Suggest Improvement
             </Button>
           </Link>
           <Button
-            size="lg"
+            size="md"
             variant="outline"
-            className="border-white/20 text-white hover:bg-white/10"
-            leftIcon={<MapPin className="w-4 h-4 text-civic-400" />}
+            className="w-full sm:w-auto sm:h-11 sm:px-4 border-white/20 text-white hover:bg-white/10 text-xs sm:text-sm"
+            leftIcon={<MapPin className="w-4 h-4 text-civic-400 shrink-0" />}
             onClick={() => setCityModalOpen(true)}
           >
             Switch City
@@ -107,7 +107,7 @@ export const CitizenDashboard: React.FC = () => {
       </div>
 
       {/* Summary Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full min-w-0">
         <StatCard
           label="Complaints Awaiting Triage"
           value={submittedCount}
@@ -129,9 +129,9 @@ export const CitizenDashboard: React.FC = () => {
       </div>
 
       {/* Main Grid: My Reports (Left) & City Advisories + Upvoted (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full min-w-0">
         {/* Left Column: My Reports & Nearby */}
-        <div className="lg:col-span-8 space-y-8">
+        <div className="lg:col-span-8 space-y-8 w-full min-w-0">
           {/* My Recent Reports */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -196,7 +196,7 @@ export const CitizenDashboard: React.FC = () => {
         </div>
 
         {/* Right Column: Reports I Upvoted & City News */}
-        <div className="lg:col-span-4 space-y-6">
+        <div className="lg:col-span-4 space-y-6 w-full min-w-0">
           {/* Reports I Upvoted Card */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
             <div className="flex items-center justify-between">

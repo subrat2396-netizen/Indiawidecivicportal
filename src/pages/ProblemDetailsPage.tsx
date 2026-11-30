@@ -154,22 +154,22 @@ export const ProblemDetailsPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 w-full min-w-0">
       {/* Top Breadcrumb & Action Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-xs text-slate-500">
-          <Link to="/explore" className="hover:text-slate-800 dark:hover:text-white flex items-center gap-1">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full min-w-0">
+        <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap min-w-0">
+          <Link to="/explore" className="hover:text-slate-800 dark:hover:text-white flex items-center gap-1 shrink-0">
             <ArrowLeft className="w-3.5 h-3.5" /> Back to Explore
           </Link>
           <span>/</span>
-          <span>{report.location.city}</span>
+          <span className="truncate">{report.location.city}</span>
           <span>/</span>
-          <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
+          <span className="font-mono font-bold text-slate-700 dark:text-slate-300 shrink-0">
             #{report.ticketNumber}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           {!['resolved', 'closed', 'rejected'].includes(report.status) && (
             <Button
               size="sm"
@@ -206,9 +206,9 @@ export const ProblemDetailsPage: React.FC = () => {
       </div>
 
       {/* Main Grid: Details (Left 8) + Sidebar (Right 4) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full min-w-0">
         {/* Left Column: Full Issue Details */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="lg:col-span-8 space-y-6 w-full min-w-0">
           {/* Header Card */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm space-y-4">
             <div className="flex items-center gap-2 flex-wrap">
@@ -459,7 +459,7 @@ export const ProblemDetailsPage: React.FC = () => {
         </div>
 
         {/* Right Column: Location, Assignment & Map */}
-        <div className="lg:col-span-4 space-y-6 sticky top-24">
+        <div className="lg:col-span-4 space-y-6 sticky top-24 w-full min-w-0">
           {/* Problem Location Map Card */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">

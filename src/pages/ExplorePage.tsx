@@ -93,23 +93,23 @@ export const ExplorePage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 space-y-6 w-full min-w-0">
       {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-            <span>Explore Civic Issues in {currentCity.name}</span>
-            <span className="text-xs px-2.5 py-1 rounded-full bg-civic-100 dark:bg-civic-900 text-civic-800 dark:text-civic-200 font-bold border border-civic-200 dark:border-civic-800">
+            <span className="break-words">Explore Civic Issues in {currentCity.name}</span>
+            <span className="text-xs px-2.5 py-1 rounded-full bg-civic-100 dark:bg-civic-900 text-civic-800 dark:text-civic-200 font-bold border border-civic-200 dark:border-civic-800 shrink-0">
               {currentCity.district} District • {currentCity.state}
             </span>
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5 break-words">
             Discover community reports, upvote nearby hazards, and inspect resolution timelines in {currentCity.municipalCorporation}.
           </p>
         </div>
 
         {/* View Switcher & Heatmap Toggle */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           {/* Heatmap Toggle */}
           <button
             onClick={() => setShowHeatmap(!showHeatmap)}

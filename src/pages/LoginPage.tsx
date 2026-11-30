@@ -46,8 +46,8 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
+    <div className="min-h-[80vh] flex items-center justify-center px-3 sm:px-4 py-8 sm:py-12 w-full min-w-0">
+      <div className="w-full max-w-md space-y-6 min-w-0">
         {/* Session Expired Notice if arrived via redirect */}
         {isExpired && (
           <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200 text-xs flex items-center gap-2">
@@ -56,7 +56,7 @@ export const LoginPage: React.FC = () => {
           </div>
         )}
 
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl p-8 space-y-6">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl p-6 sm:p-8 space-y-6 w-full min-w-0">
           {/* Header */}
           <div className="text-center space-y-2">
             <div className="w-12 h-12 rounded-2xl bg-civic-100 dark:bg-civic-950 text-civic-700 dark:text-civic-300 flex items-center justify-center mx-auto shadow-inner">

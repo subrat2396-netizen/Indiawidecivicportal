@@ -166,28 +166,28 @@ export const SuggestImprovementPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 w-full min-w-0">
       {/* Title Header with City Indicator */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800 w-full min-w-0">
+        <div className="min-w-0 flex-1">
           <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
             Public Participation & Ideas
           </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5 break-words">
             Suggest a Community Improvement
           </h1>
         </div>
 
-        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900 flex items-center gap-2 text-xs">
+        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900 flex items-center gap-2 text-xs shrink-0">
           <MapPin className="w-4 h-4 text-amber-600 shrink-0" />
-          <div>
+          <div className="truncate">
             <span className="text-slate-500">Proposing in:</span>{' '}
             <strong className="text-slate-900 dark:text-white">{currentCity.name}</strong>
           </div>
           <button
             type="button"
             onClick={() => setCityModalOpen(true)}
-            className="text-[11px] text-amber-600 hover:underline font-semibold ml-1"
+            className="text-[11px] text-amber-600 hover:underline font-semibold ml-1 shrink-0"
           >
             Change
           </button>
@@ -195,7 +195,7 @@ export const SuggestImprovementPage: React.FC = () => {
       </div>
 
       {/* Mode Selector: Improvement Idea vs Public Resource Reuse */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full min-w-0">
         <div
           onClick={() => {
             setIdeaType('improvement');

@@ -246,29 +246,29 @@ export const ReportProblemPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 w-full min-w-0">
       {/* Title Header with Active City Guard */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800 w-full min-w-0">
+        <div className="min-w-0 flex-1">
           <span className="text-xs font-bold text-civic-600 dark:text-civic-400 uppercase tracking-wider">
             Public Grievance Redressal
           </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5 break-words">
             Report a Civic Problem
           </h1>
         </div>
 
         {/* Selected City Constraint Indicator */}
-        <div className="p-2.5 rounded-xl bg-civic-50 dark:bg-civic-950/60 border border-civic-200 dark:border-civic-900 flex items-center gap-2 text-xs">
+        <div className="p-2.5 rounded-xl bg-civic-50 dark:bg-civic-950/60 border border-civic-200 dark:border-civic-900 flex items-center gap-2 text-xs shrink-0">
           <MapPin className="w-4 h-4 text-civic-600 shrink-0" />
-          <div>
+          <div className="truncate">
             <span className="text-slate-500">Submitting in:</span>{' '}
             <strong className="text-slate-900 dark:text-white">{currentCity.name}</strong>
           </div>
           <button
             type="button"
             onClick={() => setCityModalOpen(true)}
-            className="text-[11px] text-civic-600 hover:underline font-semibold ml-1"
+            className="text-[11px] text-civic-600 hover:underline font-semibold ml-1 shrink-0"
           >
             Change
           </button>
@@ -278,13 +278,13 @@ export const ReportProblemPage: React.FC = () => {
       {formError && (
         <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
-          <span>{formError}</span>
+          <span className="break-words">{formError}</span>
         </div>
       )}
 
       {/* STEP 1: PROBLEM DETAILS & EVIDENCE */}
       {formStep === 1 && (
-        <form onSubmit={handleStep1Next} className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl p-6 sm:p-8 space-y-6 text-xs">
+        <form onSubmit={handleStep1Next} className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl p-5 sm:p-8 space-y-6 text-xs w-full min-w-0">
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
               1. Issue Details & Photographic Evidence
