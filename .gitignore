@@ -51,6 +51,8 @@ lerna-debug.log*
 .stylelintcache
 .vite/
 .turbo/
+.netlify/
+.vercel/
 tmp/
 temp/
 .temp/
