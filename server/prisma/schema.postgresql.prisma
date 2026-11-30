@@ -1,0 +1,14 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+// Full PostgreSQL + PostGIS Schema mirrors schema.prisma with native Postgres extensions
+// Run with: npx prisma migrate dev --schema=prisma/schema.postgresql.prisma
+// When connecting to live PostgreSQL with PostGIS enabled.

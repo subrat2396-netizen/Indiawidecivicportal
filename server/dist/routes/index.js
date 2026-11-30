@@ -1,0 +1,28 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const authRoutes_1 = __importDefault(require("./authRoutes"));
+const cityRoutes_1 = __importDefault(require("./cityRoutes"));
+const problemRoutes_1 = __importDefault(require("./problemRoutes"));
+const workerRoutes_1 = __importDefault(require("./workerRoutes"));
+const officerRoutes_1 = __importDefault(require("./officerRoutes"));
+const adminRoutes_1 = __importDefault(require("./adminRoutes"));
+const newsRoutes_1 = __importDefault(require("./newsRoutes"));
+const notificationRoutes_1 = __importDefault(require("./notificationRoutes"));
+const analyticsRoutes_1 = __importDefault(require("./analyticsRoutes"));
+const mediaRoutes_1 = __importDefault(require("./mediaRoutes"));
+const router = (0, express_1.Router)();
+router.use('/auth', authRoutes_1.default);
+router.use('/cities', cityRoutes_1.default);
+router.use('/problems', problemRoutes_1.default);
+router.use('/worker', workerRoutes_1.default);
+router.use('/officer', officerRoutes_1.default);
+router.use('/admin', adminRoutes_1.default);
+router.use('/news', newsRoutes_1.default);
+router.use('/notifications', notificationRoutes_1.default);
+router.use('/analytics', analyticsRoutes_1.default);
+router.use('/media', mediaRoutes_1.default);
+exports.default = router;

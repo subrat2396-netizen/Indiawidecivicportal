@@ -1,0 +1,11 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const newsController_1 = require("../controllers/newsController");
+const auth_1 = require("../middleware/auth");
+const router = (0, express_1.Router)();
+router.get('/', auth_1.optionalAuth, newsController_1.NewsController.getNews);
+router.get('/sources', newsController_1.NewsController.getSources);
+router.post('/:id/save', auth_1.authenticateToken, newsController_1.NewsController.toggleSave);
+router.post('/sources/:id/follow', auth_1.authenticateToken, newsController_1.NewsController.toggleFollow);
+exports.default = router;

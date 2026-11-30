@@ -1,0 +1,85 @@
+import { User, RoleOption } from '@/types/auth';
+
+export const ROLE_OPTIONS: RoleOption[] = [
+  {
+    value: 'citizen',
+    label: 'Citizen / Resident',
+    category: 'citizen',
+    description: 'Report civic issues, track resolutions, upvote neighborhood reports, and access city news.',
+    requiresVerification: false,
+  },
+  {
+    value: 'worker_electrician',
+    label: 'Electrician (Streetlights & Grid)',
+    category: 'worker',
+    description: 'Resolve streetlight outages, pole damages, hanging wires, and feeder issues.',
+    departmentHint: 'Electrical & Street Lighting Wing',
+    requiresVerification: true,
+  },
+  {
+    value: 'worker_sanitation',
+    label: 'Sanitation / Cleaning Worker',
+    category: 'worker',
+    description: 'Clear garbage blackspots, manage overflowing bins, and public street cleaning.',
+    departmentHint: 'Solid Waste Management (SWM)',
+    requiresVerification: true,
+  },
+  {
+    value: 'worker_drainage',
+    label: 'Drainage & Sewage Worker',
+    category: 'worker',
+    description: 'Unclog storm drains, inspect open manholes, and handle wastewater overflows.',
+    departmentHint: 'Stormwater Drains & Sewerage Board',
+    requiresVerification: true,
+  },
+  {
+    value: 'worker_plumbing',
+    label: 'Water / Plumbing Worker',
+    category: 'worker',
+    description: 'Repair mainline pipeline leaks, public tap damages, and water pressure issues.',
+    departmentHint: 'Water Supply & Sewerage Board (BWSSB / DJB)',
+    requiresVerification: true,
+  },
+  {
+    value: 'worker_road',
+    label: 'Road Maintenance Worker',
+    category: 'worker',
+    description: 'Patch potholes, repair broken pavers, fix road caving, and speed-breaker markings.',
+    departmentHint: 'Major Roads & Infrastructure Wing',
+    requiresVerification: true,
+  },
+  {
+    value: 'worker_other',
+    label: 'Other Civic Field Worker',
+    category: 'worker',
+    description: 'Parks, horticultural maintenance, stray cattle management, or general civic tasks.',
+    departmentHint: 'General Municipal Engineering Services',
+    requiresVerification: true,
+  },
+  {
+    value: 'officer',
+    label: 'Civic / Municipal Officer (Ward Level)',
+    category: 'officer',
+    description: 'Verify public complaints, dispatch field workers, review reopening requests, and monitor SLAs.',
+    departmentHint: 'Zonal Municipal Office (Revenue & Engineering)',
+    requiresVerification: true,
+  },
+  {
+    value: 'dept_admin',
+    label: 'Department Admin (HOD / Executive)',
+    category: 'admin',
+    description: 'Oversee department queues, team workloads, escalations, and contractor performance.',
+    departmentHint: 'Departmental Head Office',
+    requiresVerification: true,
+  },
+  {
+    value: 'super_admin',
+    label: 'Super Admin (Municipal Commissionerate)',
+    category: 'admin',
+    description: 'Platform management, worker/officer accreditation review, city config, and audit logs.',
+    departmentHint: 'Municipal Commissioner Office / Smart City Mission',
+    requiresVerification: true,
+  },
+];
+
+export const MOCK_USERS: Record<string, User> = {};
