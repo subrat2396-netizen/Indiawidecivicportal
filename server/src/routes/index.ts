@@ -12,6 +12,7 @@ import mediaRoutes from './mediaRoutes';
 import hierarchyRoutes from './hierarchyRoutes';
 import escalationRoutes from './escalationRoutes';
 import ideaRoutes from './ideaRoutes';
+import aiRoutes from './aiRoutes';
 
 const router = Router();
 
@@ -19,6 +20,7 @@ router.use('/auth', authRoutes);
 router.use('/cities', cityRoutes);
 router.use('/problems', problemRoutes);
 router.use('/ideas', ideaRoutes);
+router.use('/ai', aiRoutes);
 router.use('/worker', workerRoutes);
 router.use('/officer', officerRoutes);
 router.use('/admin', adminRoutes);

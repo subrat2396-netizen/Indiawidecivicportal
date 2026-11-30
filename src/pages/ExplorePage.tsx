@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useCity } from '@/context/CityContext';
 import { reportService } from '@/services/reportService';
 import { analyticsService } from '@/services/analyticsService';
+import { aiService, SmartSearchResult } from '@/services/aiService';
 import { CivicReport, ProblemCategory, ReportStatus, ReportSeverity } from '@/types/report';
 import { HotspotPoint } from '@/types/analytics';
 import { CityMap } from '@/components/map/CityMap';
@@ -21,6 +22,9 @@ import {
   RotateCcw,
   SlidersHorizontal,
   ChevronDown,
+  Sparkles,
+  X,
+  Bot,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
@@ -49,6 +53,87 @@ export const ExplorePage: React.FC = () => {
   const [selectedReport, setSelectedReport] = useState<CivicReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // AI Smart Search State
+  const [smartSearchResult, setSmartSearchResult] = useState<SmartSearchResult | null>(null);
+  const [isSmartSearching, setIsSmartSearching] = useState(false);
+
+  const handleSmartSearch = async (queryText?: string) => {
+    const q = (queryText || searchQuery).trim();
+    if (!q) return;
+
+    setIsSmartSearching(true);
+    try {
+      const res = await aiService.smartSearch({
+        query: q,
+        cityId: currentCity.id,
+      });
+
+      if (res.data) {
+        setSmartSearchResult(res.data);
+        if (res.data.results && res.data.results.length > 0) {
+          const mappedReports: CivicReport[] = res.data.results.map((r: any) => ({
+            id: r.id,
+            ticketNumber: r.ticketNumber,
+            title: r.title,
+            description: r.description,
+            category: r.category as ProblemCategory,
+            severity: r.severity as ReportSeverity,
+            status: r.status as ReportStatus,
+            location: {
+              lat: r.lat,
+              lng: r.lng,
+              address: r.address || '',
+              locality: r.locality || '',
+              ward: r.ward || '',
+              city: r.city?.name || currentCity.name,
+              state: r.city?.state || currentCity.state,
+            },
+            mediaUrls: (r.media || []).map((m: any) => m.url),
+            mediaItems: (r.media || []).map((m: any) => ({
+              id: m.id,
+              url: m.url,
+              mediaType: m.mediaType || 'image',
+              isLiveCapture: m.isLiveCapture,
+              verificationStatus: m.verificationStatus,
+            })),
+            approxPeopleAffected: r.approxPeopleAffected || 50,
+            reporterId: r.reportedById || 'citizen',
+            reporterNameMasked: r.reporterNameMasked || 'Verified Citizen',
+            isReporterAnonymous: false,
+            timeline: (r.statusHistory || []).map((sh: any) => ({
+              id: sh.id,
+              status: sh.status,
+              title: sh.status,
+              description: sh.notes || '',
+              timestamp: sh.timestamp ? new Date(sh.timestamp).toISOString() : new Date().toISOString(),
+              actorRole: sh.actorRole || 'System',
+              actorName: sh.actorName || 'Municipal Redressal Bot',
+              isPublic: true,
+            })),
+            upvotesCount: r.upvotesCount || 0,
+            hasUserUpvoted: false,
+            createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : new Date().toISOString(),
+            updatedAt: r.updatedAt ? new Date(r.updatedAt).toISOString() : new Date().toISOString(),
+            assignedWorkerName: r.assignedWorker?.name || r.assignedWorker?.fullName,
+            department: r.department?.name || 'General Municipal Services',
+          }));
+          setReports(mappedReports);
+          setSelectedReport(mappedReports[0]);
+        }
+      }
+    } catch (e) {
+      console.warn('Smart search error', e);
+    } finally {
+      setIsSmartSearching(false);
+    }
+  };
+
+  const clearSmartSearch = () => {
+    setSmartSearchResult(null);
+    setSearchQuery('');
+    fetchReports();
+  };
 
   const fetchReports = async () => {
     setLoading(true);
@@ -178,6 +263,16 @@ export const ExplorePage: React.FC = () => {
             <Button type="submit" size="sm" variant="primary">
               Search
             </Button>
+            <button
+              type="button"
+              onClick={() => handleSmartSearch()}
+              disabled={!searchQuery.trim() || isSmartSearching}
+              className="px-3 py-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-40"
+              title="Natural language search (e.g. 'Show pending road issues in Kanpur')"
+            >
+              <Sparkles className={cn('w-3.5 h-3.5', isSmartSearching && 'animate-spin')} />
+              <span>Smart Search</span>
+            </button>
             <Button
               type="button"
               size="sm"
@@ -279,6 +374,40 @@ export const ExplorePage: React.FC = () => {
                 <option value="pending">Longest Pending</option>
               </select>
             </div>
+          </div>
+        )}
+        {/* Smart Search Interpretation Card */}
+        {smartSearchResult && (
+          <div className="p-3.5 bg-gradient-to-r from-cyan-50/90 via-blue-50/70 to-indigo-50/90 dark:from-slate-800 dark:via-cyan-950/40 dark:to-slate-800 border border-cyan-200 dark:border-cyan-800/60 rounded-xl space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="p-1 rounded-lg bg-cyan-600 text-white">
+                  <Sparkles className="w-3.5 h-3.5" />
+                </span>
+                <span className="font-bold text-slate-900 dark:text-white">
+                  Smart AI Search: "{smartSearchResult.query.rawQuery}"
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={clearSmartSearch}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                title="Clear smart search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-slate-700 dark:text-slate-300 font-medium">
+              {smartSearchResult.explanation}
+            </p>
+
+            {/* If it's a departmental or civic inquiry question */}
+            {smartSearchResult.query.civicAnswer && (
+              <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 leading-relaxed font-normal">
+                🏛️ <span className="font-semibold">Civic Guidance:</span> {smartSearchResult.query.civicAnswer}
+              </div>
+            )}
           </div>
         )}
       </div>

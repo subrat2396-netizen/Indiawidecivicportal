@@ -4,6 +4,7 @@ import { Navbar } from './Navbar';
 import { Footer } from './Footer';
 import { DemoNoticeBanner } from '@/components/common/DemoNoticeBanner';
 import { CitySelectorModal } from './CitySelectorModal';
+import { CitizenChatbotWidget } from '@/components/ai/CitizenChatbotWidget';
 
 export const AppLayout: React.FC = () => {
   return (
@@ -15,6 +16,7 @@ export const AppLayout: React.FC = () => {
       </main>
       <Footer />
       <CitySelectorModal />
+      <CitizenChatbotWidget />
     </div>
   );
 };

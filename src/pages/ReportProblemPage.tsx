@@ -5,6 +5,7 @@ import { useCity } from '@/context/CityContext';
 import { reportService } from '@/services/reportService';
 import { duplicateService } from '@/services/duplicateService';
 import { uploadLiveCameraMedia } from '@/services/apiClient';
+import { aiService, AiComplaintAnalysisResult } from '@/services/aiService';
 import { ProblemCategory, ReportSeverity, DuplicateReportCandidate, CivicReport, ReportMediaItem } from '@/types/report';
 import { LocationPickerMap } from '@/components/map/LocationPickerMap';
 import { DuplicateCheckModal } from '@/components/report/DuplicateCheckModal';
@@ -26,6 +27,12 @@ import {
   Clock,
   Sparkles,
   ShieldAlert,
+  Mic,
+  MicOff,
+  Lightbulb,
+  Check,
+  Wand2,
+  RotateCcw,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
@@ -83,6 +90,137 @@ export const ReportProblemPage: React.FC = () => {
   const [duplicateCandidates, setDuplicateCandidates] = useState<DuplicateReportCandidate[]>([]);
   const [isDuplicateModalOpen, setIsDuplicateModalOpen] = useState(false);
   const [isCheckingDuplicates, setIsCheckingDuplicates] = useState(false);
+
+  // AI Complaint Analyzer & Voice Assistant State
+  const [isListening, setIsListening] = useState(false);
+  const [speechLanguage, setSpeechLanguage] = useState<'en-IN' | 'hi-IN'>('en-IN');
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  const [recognitionInstance, setRecognitionInstance] = useState<any>(null);
+
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [aiAnalysis, setAiAnalysis] = useState<AiComplaintAnalysisResult | null>(null);
+  const [appliedFields, setAppliedFields] = useState<{ title?: boolean; category?: boolean; severity?: boolean }>({});
+
+  // Voice Speech Recognition Handler (Native Web Speech API)
+  const toggleListening = () => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setSpeechError('Speech recognition is not supported in this browser. Please type your description.');
+      return;
+    }
+
+    if (isListening && recognitionInstance) {
+      recognitionInstance.stop();
+      setIsListening(false);
+      return;
+    }
+
+    setSpeechError(null);
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.lang = speechLanguage;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+      };
+
+      recognition.onresult = (event: any) => {
+        let finalTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript + ' ';
+          }
+        }
+        if (finalTranscript) {
+          setDescription((prev) => (prev ? `${prev.trim()} ${finalTranscript.trim()}` : finalTranscript.trim()));
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        console.warn('Speech recognition error:', event.error);
+        if (event.error !== 'no-speech') {
+          setSpeechError(`Voice input error (${event.error}). Please try again or type manually.`);
+        }
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognition.start();
+      setRecognitionInstance(recognition);
+    } catch (err: any) {
+      console.warn('Failed to start speech recognition', err);
+      setSpeechError('Could not start microphone. Check microphone permissions.');
+      setIsListening(false);
+    }
+  };
+
+  // AI Complaint Analysis Handler
+  const handleAnalyzeWithAi = async (overrideText?: string) => {
+    const textToAnalyze = overrideText || description;
+    if (!textToAnalyze || textToAnalyze.trim().length < 5) {
+      setFormError('Please enter at least a few words describing the problem before analyzing.');
+      return;
+    }
+
+    setIsAnalyzing(true);
+    setFormError(null);
+
+    try {
+      const res = await aiService.analyzeComplaint({
+        title,
+        description: textToAnalyze.trim(),
+        locality,
+        landmark,
+        city: currentCity.name,
+        categoryHint: category,
+      });
+
+      if (res.data) {
+        setAiAnalysis(res.data);
+      }
+    } catch (e: any) {
+      console.warn('AI analysis failed:', e);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const applySuggestedTitle = () => {
+    if (aiAnalysis) {
+      setTitle(aiAnalysis.suggestedTitle);
+      setAppliedFields((prev) => ({ ...prev, title: true }));
+    }
+  };
+
+  const applySuggestedCategory = () => {
+    if (aiAnalysis) {
+      setCategory(aiAnalysis.suggestedCategory as ProblemCategory);
+      setAppliedFields((prev) => ({ ...prev, category: true }));
+    }
+  };
+
+  const applySuggestedSeverity = () => {
+    if (aiAnalysis) {
+      setSeverity(aiAnalysis.suggestedSeverity as ReportSeverity);
+      setAppliedFields((prev) => ({ ...prev, severity: true }));
+    }
+  };
+
+  const applyAllAiSuggestions = () => {
+    if (aiAnalysis) {
+      setTitle(aiAnalysis.suggestedTitle);
+      setCategory(aiAnalysis.suggestedCategory as ProblemCategory);
+      setSeverity(aiAnalysis.suggestedSeverity as ReportSeverity);
+      setAppliedFields({ title: true, category: true, severity: true });
+    }
+  };
 
   // Submission State
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -348,19 +486,201 @@ export const ReportProblemPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Description */}
-          <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              Detailed Description *
-            </label>
+          {/* Description with Voice Assistant and AI Analyzer */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                Detailed Description *
+              </label>
+
+              {/* Voice & AI Action Controls */}
+              <div className="flex items-center gap-2">
+                {/* Voice Language Selector */}
+                <select
+                  value={speechLanguage}
+                  onChange={(e) => setSpeechLanguage(e.target.value as 'en-IN' | 'hi-IN')}
+                  className="text-[11px] px-2 py-1 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300"
+                  title="Voice Input Language"
+                >
+                  <option value="en-IN">English (India)</option>
+                  <option value="hi-IN">हिन्दी (Hindi)</option>
+                </select>
+
+                {/* Voice Input Button */}
+                <button
+                  type="button"
+                  onClick={toggleListening}
+                  className={cn(
+                    'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all shadow-sm',
+                    isListening
+                      ? 'bg-rose-600 text-white animate-pulse'
+                      : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700'
+                  )}
+                  title={isListening ? 'Click to stop listening' : 'Speak complaint in English or Hindi'}
+                >
+                  {isListening ? (
+                    <>
+                      <MicOff className="w-3.5 h-3.5" />
+                      <span>Listening...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-3.5 h-3.5 text-rose-500" />
+                      <span>Voice Input</span>
+                    </>
+                  )}
+                </button>
+
+                {/* AI Analyzer Button */}
+                <button
+                  type="button"
+                  onClick={() => handleAnalyzeWithAi()}
+                  disabled={isAnalyzing}
+                  className="flex items-center gap-1.5 px-3 py-1 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-lg text-xs font-bold transition-all shadow-sm disabled:opacity-50"
+                  title="Analyze text to suggest category, clear title, department, and tips"
+                >
+                  <Sparkles className={cn('w-3.5 h-3.5', isAnalyzing && 'animate-spin')} />
+                  <span>{isAnalyzing ? 'Analyzing...' : 'Smart AI Assist'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Voice error alert */}
+            {speechError && (
+              <p className="text-[11px] text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2 rounded-lg border border-rose-200 dark:border-rose-900">
+                {speechError}
+              </p>
+            )}
+
             <textarea
               required
               rows={4}
-              placeholder="Describe the exact location, duration of the issue, and specific hazard it poses..."
+              placeholder="Describe the exact location, duration of the issue, and specific hazard it poses... (or speak via microphone)"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-civic-500 text-xs text-slate-900 dark:text-white leading-relaxed"
             />
+
+            {/* AI Analyzer Suggestions Card */}
+            {aiAnalysis && (
+              <div className="p-4 bg-gradient-to-br from-cyan-50/70 via-blue-50/50 to-indigo-50/70 dark:from-slate-800/90 dark:via-cyan-950/30 dark:to-slate-800/90 border border-cyan-200 dark:border-cyan-800/60 rounded-2xl space-y-3 transition-all animate-fadeIn">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="p-1 rounded-lg bg-cyan-600 text-white">
+                      <Sparkles className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      AI Complaint Assistant Recommendations
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 bg-cyan-100 dark:bg-cyan-900 text-cyan-800 dark:text-cyan-200 rounded-full font-semibold">
+                      {aiAnalysis.confidence}% Confidence
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={applyAllAiSuggestions}
+                      className="text-[11px] font-bold text-cyan-700 dark:text-cyan-300 hover:underline flex items-center gap-1"
+                    >
+                      <Check className="w-3 h-3" /> Apply All Suggestions
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAiAnalysis(null)}
+                      className="text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                      title="Dismiss AI suggestions"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Suggestions Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  {/* Suggested Category & Department */}
+                  <div className="bg-white/80 dark:bg-slate-900/80 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
+                    <div className="text-[10px] text-slate-500 font-semibold uppercase">Category & Routing</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {aiAnalysis.suggestedCategoryLabel}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={applySuggestedCategory}
+                        disabled={appliedFields.category || category === aiAnalysis.suggestedCategory}
+                        className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-100 hover:bg-cyan-200 dark:bg-cyan-900 dark:hover:bg-cyan-800 text-cyan-800 dark:text-cyan-200 disabled:opacity-40"
+                      >
+                        {appliedFields.category || category === aiAnalysis.suggestedCategory ? 'Applied' : 'Apply'}
+                      </button>
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      Dept: <span className="font-medium text-slate-700 dark:text-slate-300">{aiAnalysis.suggestedDepartment}</span>
+                    </div>
+                  </div>
+
+                  {/* Suggested Severity */}
+                  <div className="bg-white/80 dark:bg-slate-900/80 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
+                    <div className="text-[10px] text-slate-500 font-semibold uppercase">Severity Assessment</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={cn(
+                        'font-bold uppercase text-[11px] px-2 py-0.5 rounded-md',
+                        aiAnalysis.suggestedSeverity === 'critical' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' :
+                        aiAnalysis.suggestedSeverity === 'high' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' :
+                        'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
+                      )}>
+                        {aiAnalysis.suggestedSeverity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={applySuggestedSeverity}
+                        disabled={appliedFields.severity || severity === aiAnalysis.suggestedSeverity}
+                        className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-100 hover:bg-cyan-200 dark:bg-cyan-900 dark:hover:bg-cyan-800 text-cyan-800 dark:text-cyan-200 disabled:opacity-40"
+                      >
+                        {appliedFields.severity || severity === aiAnalysis.suggestedSeverity ? 'Applied' : 'Apply'}
+                      </button>
+                    </div>
+                    <div className="text-[10px] text-slate-500 leading-tight">
+                      {aiAnalysis.severityReason}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Suggested Title Recommendation */}
+                <div className="bg-white/80 dark:bg-slate-900/80 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[10px] text-slate-500 font-semibold uppercase">Suggested Title</div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                      "{aiAnalysis.suggestedTitle}"
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={applySuggestedTitle}
+                    disabled={appliedFields.title || title === aiAnalysis.suggestedTitle}
+                    className="shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-40"
+                  >
+                    {appliedFields.title || title === aiAnalysis.suggestedTitle ? 'Applied' : 'Apply Title'}
+                  </button>
+                </div>
+
+                {/* Helpful Missing Information Tips */}
+                {aiAnalysis.missingInformationTips && aiAnalysis.missingInformationTips.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Speed Up Repair: Helpful Tips for Your Report</span>
+                    </div>
+                    <div className="space-y-1">
+                      {aiAnalysis.missingInformationTips.map((tip, idx) => (
+                        <div key={idx} className="text-[11px] text-slate-600 dark:text-slate-400 bg-amber-50/50 dark:bg-amber-950/20 px-2.5 py-1.5 rounded-lg border border-amber-200/50 dark:border-amber-900/40">
+                          {tip}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* People Affected Estimate */}
