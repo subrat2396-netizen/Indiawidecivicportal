@@ -4,6 +4,9 @@ import { prisma } from '../config/prisma';
 import { sendSuccess, sendError } from '../utils/response';
 import { isCoordinateWithinBoundary, calculateDistanceMeters } from '../utils/geo';
 import { AssignmentService } from '../services/assignmentService';
+import { EscalationService } from '../services/escalationService';
+import { AiVerificationService } from '../services/aiVerificationService';
+import { AiSeverityService } from '../services/aiSeverityService';
 
 export const createProblemSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters'),
@@ -68,14 +71,46 @@ export class ProblemController {
     const nameParts = req.user.name.split(' ');
     const maskedName = `${nameParts[0]} ${nameParts[1] ? nameParts[1][0] : ''}****`;
 
+    // 4. AI-Based Complaint Verification (Content & Authenticity)
+    const contentAssessment = AiVerificationService.verifyComplaintContent({
+      title: data.title,
+      description: data.description,
+      category: data.category,
+      lat: data.lat,
+      lng: data.lng,
+      cityName: city.name,
+      approxPeopleAffected: data.approxPeopleAffected,
+      hasMedia: (data.mediaItems && data.mediaItems.length > 0) || (data.mediaUrls && data.mediaUrls.length > 0),
+    });
+
+    // 5. Problem Severity AI (Urgency, Public Safety, Affected Population)
+    const severityAssessment = AiSeverityService.evaluateSeverity({
+      title: data.title,
+      description: data.description,
+      category: data.category,
+      approxPeopleAffected: data.approxPeopleAffected,
+      locality: data.locality,
+      landmark: data.landmark,
+      userReportedSeverity: data.severity,
+    });
+
+    const severityRanks: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1 };
+    const aiRank = severityRanks[severityAssessment.severity] || 2;
+    const userRank = severityRanks[data.severity || 'medium'] || 2;
+    const finalSeverity = severityAssessment.isSafetyRisk || aiRank > userRank
+      ? severityAssessment.severity
+      : (data.severity || severityAssessment.severity);
+
+    const initialStatus = contentAssessment.isSuspicious ? 'under_review' : 'submitted';
+
     const problem = await prisma.problem.create({
       data: {
         ticketNumber,
         title: data.title,
         description: data.description,
         category: data.category,
-        severity: data.severity || 'medium',
-        status: 'submitted',
+        severity: finalSeverity,
+        status: initialStatus,
         lat: data.lat,
         lng: data.lng,
         address: data.address,
@@ -143,7 +178,7 @@ export class ProblemController {
     await prisma.problemStatusHistory.create({
       data: {
         problemId: problem.id,
-        status: 'submitted',
+        status: initialStatus,
         title: 'Problem Report Logged',
         description: `Citizen submitted grievance with location coordinates. ${verificationNote} Auto-routed to ${department ? department.name : 'Central Triage Cell'}.`,
         actorRole: 'Citizen',
@@ -151,6 +186,32 @@ export class ProblemController {
         actorUserId: req.user.id,
       },
     });
+
+    if (contentAssessment.isSuspicious) {
+      await prisma.problemStatusHistory.create({
+        data: {
+          problemId: problem.id,
+          status: 'under_review',
+          title: 'Flagged by AI Verification for Manual Officer Review',
+          description: `${contentAssessment.summary} Flagged factors: ${contentAssessment.riskFactors.join(', ')}. Preserved for officer inspection without auto-rejection.`,
+          actorRole: 'AI Verification Engine',
+          actorName: 'AI Grievance Auditor',
+        },
+      });
+    }
+
+    if (severityAssessment.isSafetyRisk) {
+      await prisma.problemStatusHistory.create({
+        data: {
+          problemId: problem.id,
+          status: initialStatus,
+          title: 'Priority Elevated to Critical by Problem Severity AI',
+          description: `Immediate life-safety hazard detected: ${severityAssessment.factors.join(', ')}. Escalated priority with emergency SLA resolution window.`,
+          actorRole: 'AI Severity Engine',
+          actorName: 'Safety Risk Classifier',
+        },
+      });
+    }
 
     // Auto-assignment & SLA Deadline Engine
     let assignedProblem: any = problem;
@@ -675,5 +736,60 @@ export class ProblemController {
     });
 
     return sendSuccess(res, updated, 'Resolution disputed. Complaint has been reopened for municipal review.');
+  }
+
+  /**
+   * Official Severity Override (Feature 6: Problem Severity AI)
+   * Allows authorized officials and supervisors to override AI or citizen severity tier with justification.
+   */
+  static async overrideSeverity(req: Request, res: Response) {
+    if (!req.user) return sendError(res, 'Authentication required', 401);
+
+    const { id } = req.params;
+    const { newSeverity, reason } = req.body;
+
+    if (!newSeverity || !['low', 'medium', 'high', 'critical'].includes(newSeverity)) {
+      return sendError(res, 'Valid severity tier (low, medium, high, critical) is required', 400);
+    }
+
+    const problem = await prisma.problem.findUnique({
+      where: { id },
+      include: { department: true },
+    });
+
+    if (!problem) return sendError(res, 'Problem report not found', 404);
+
+    const previousSeverity = problem.severity;
+
+    // Recalculate SLA deadlines based on new severity
+    const deadlines = await EscalationService.calculateDeadlines(
+      problem.category,
+      newSeverity,
+      problem.departmentId
+    );
+
+    const updated = await prisma.problem.update({
+      where: { id },
+      data: {
+        severity: newSeverity,
+        slaResolutionDeadline: deadlines.resolutionDeadline,
+        slaNextEscalationDeadline: deadlines.nextEscalationDeadline,
+      },
+    });
+
+    // Record audit history
+    await prisma.problemStatusHistory.create({
+      data: {
+        problemId: problem.id,
+        status: problem.status,
+        title: `Severity Classification Overridden to ${newSeverity.toUpperCase()}`,
+        description: `Official ${req.user.name} (${req.user.roleLabel || req.user.role}) updated severity from ${previousSeverity.toUpperCase()} to ${newSeverity.toUpperCase()}. Reason: "${reason || 'Administrative adjustment'}". New SLA resolution deadline: ${deadlines.resolutionDeadline.toISOString()}.`,
+        actorRole: req.user.roleLabel || req.user.role,
+        actorName: req.user.name,
+        actorUserId: req.user.id,
+      },
+    });
+
+    return sendSuccess(res, updated, `Severity successfully adjusted to ${newSeverity.toUpperCase()}`);
   }
 }

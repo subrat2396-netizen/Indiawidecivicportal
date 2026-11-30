@@ -37,14 +37,34 @@ export const PublicAnalyticsPage: React.FC = () => {
   const [metrics, setMetrics] = useState<CityMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [showHeatmap, setShowHeatmap] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedLocality, setSelectedLocality] = useState<string>('all');
+  const [selectedDateRange, setSelectedDateRange] = useState<string>('all');
 
   useEffect(() => {
     setLoading(true);
-    analyticsService.getCityMetrics(currentCity.id).then((res) => {
-      setMetrics(res.data);
-      setLoading(false);
-    });
-  }, [currentCity]);
+
+    let startDate: string | undefined;
+    const now = new Date();
+    if (selectedDateRange === '7d') {
+      startDate = new Date(now.getTime() - 7 * 24 * 3600 * 1000).toISOString();
+    } else if (selectedDateRange === '30d') {
+      startDate = new Date(now.getTime() - 30 * 24 * 3600 * 1000).toISOString();
+    } else if (selectedDateRange === '90d') {
+      startDate = new Date(now.getTime() - 90 * 24 * 3600 * 1000).toISOString();
+    }
+
+    analyticsService
+      .getCityMetrics(currentCity.id, {
+        category: selectedCategory !== 'all' ? selectedCategory : undefined,
+        locality: selectedLocality !== 'all' ? selectedLocality : undefined,
+        startDate,
+      })
+      .then((res) => {
+        setMetrics(res.data);
+        setLoading(false);
+      });
+  }, [currentCity, selectedCategory, selectedLocality, selectedDateRange]);
 
   if (loading || !metrics) {
     return <LoadingState message={`Aggregating civic transparency records for ${currentCity.name}...`} />;
@@ -52,7 +72,7 @@ export const PublicAnalyticsPage: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Header with City Selector & Notice */}
+      {/* Header with City Selector & Live Indicator */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-2">
@@ -69,20 +89,72 @@ export const PublicAnalyticsPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Demo Data Disclaimer Badge */}
-          <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-200 border border-amber-300 dark:border-amber-800 flex items-center gap-1.5">
-            <Info className="w-3.5 h-3.5 text-amber-600" /> Demo Dataset
+          {/* Live Data Feed Badge */}
+          <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Live Civic Database Records
           </span>
         </div>
       </div>
 
+      {/* Multi-Dimensional Filter Toolbar */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 font-semibold">
+          <Filter className="w-4 h-4 text-civic-600" />
+          <span>Filter Records:</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Category Filter */}
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 font-medium"
+          >
+            <option value="all">All Problem Categories</option>
+            <option value="roads">Roads & Potholes</option>
+            <option value="streetlights">Street Lights & Dark Spots</option>
+            <option value="garbage">Garbage & Solid Waste</option>
+            <option value="drainage">Drainage & Sewage</option>
+            <option value="water_supply">Water Supply</option>
+            <option value="sanitation">Public Sanitation</option>
+            <option value="public_infrastructure">Public Infrastructure</option>
+          </select>
+
+          {/* Locality Filter */}
+          <select
+            value={selectedLocality}
+            onChange={(e) => setSelectedLocality(e.target.value)}
+            className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 font-medium"
+          >
+            <option value="all">All Localities / Wards</option>
+            {currentCity.localities?.map((loc) => (
+              <option key={loc.name} value={loc.name}>
+                {loc.name} (Pincode {loc.pincode})
+              </option>
+            ))}
+          </select>
+
+          {/* Timeframe Filter */}
+          <select
+            value={selectedDateRange}
+            onChange={(e) => setSelectedDateRange(e.target.value)}
+            className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 font-medium"
+          >
+            <option value="all">All Time</option>
+            <option value="7d">Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+            <option value="90d">Last 90 Days</option>
+          </select>
+        </div>
+      </div>
+
       {/* Summary Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard
           label="Total Registered Reports"
           value={metrics.totalReports.toLocaleString('en-IN')}
-          subtext="Lifetime complaints filed"
-          icon={<Layers className="w-5 h-5" />}
+          subtext="Total complaints filed"
+          icon={<Layers className="w-5 h-5 text-civic-600" />}
         />
         <StatCard
           label="Resolved & Verified"
@@ -92,16 +164,21 @@ export const PublicAnalyticsPage: React.FC = () => {
           icon={<CheckCircle className="w-5 h-5 text-emerald-600" />}
         />
         <StatCard
-          label="Active In-Progress / Review"
+          label="Active In-Progress"
           value={metrics.unresolvedReports.toLocaleString('en-IN')}
-          subtext="Assigned to field workers"
+          subtext="Assigned to field crew"
           icon={<Clock className="w-5 h-5 text-amber-600" />}
         />
         <StatCard
-          label="Average Pending Duration"
-          value={`${metrics.averagePendingDays} Days`}
-          subtext="Target SLA: 4.0 Days"
-          trend={{ value: '12% Faster', isPositive: true }}
+          label="Overdue Complaints"
+          value={(metrics.overdueReports || 0).toLocaleString('en-IN')}
+          subtext="Exceeded SLA deadline"
+          icon={<AlertTriangle className="w-5 h-5 text-rose-600" />}
+        />
+        <StatCard
+          label="Avg. Resolution Time"
+          value={`${metrics.averageResolutionHours || 0} hrs`}
+          subtext={`~${metrics.averageResolutionDays || 0} Days avg. turnaround`}
           icon={<Shield className="w-5 h-5 text-blue-600" />}
         />
       </div>

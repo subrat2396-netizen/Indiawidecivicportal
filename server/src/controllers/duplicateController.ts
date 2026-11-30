@@ -204,4 +204,188 @@ export class DuplicateController {
       `Successfully merged Ticket #${duplicate.ticketNumber} into #${parent.ticketNumber}`
     );
   }
+
+  /**
+   * Undo Merge Functionality (Feature 2: Smart Complaint Clustering)
+   * Restores a previously merged complaint back to independent active status.
+   */
+  static async unmergeReports(req: Request, res: Response) {
+    if (!req.user) return sendError(res, 'Authentication required', 401);
+
+    const { mergeId, parentProblemId, duplicateProblemId, reason } = req.body;
+
+    let mergeRecord = null;
+    if (mergeId) {
+      mergeRecord = await prisma.problemMerge.findUnique({
+        where: { id: mergeId },
+        include: { parentProblem: true, mergedProblem: true },
+      });
+    } else if (parentProblemId && duplicateProblemId) {
+      mergeRecord = await prisma.problemMerge.findFirst({
+        where: { parentProblemId, mergedProblemId: duplicateProblemId },
+        include: { parentProblem: true, mergedProblem: true },
+      });
+    } else if (duplicateProblemId) {
+      mergeRecord = await prisma.problemMerge.findFirst({
+        where: { mergedProblemId: duplicateProblemId },
+        include: { parentProblem: true, mergedProblem: true },
+      });
+    }
+
+    if (!mergeRecord) {
+      return sendError(res, 'Active merge link could not be found for the specified complaints', 404);
+    }
+
+    const { parentProblem, mergedProblem } = mergeRecord;
+
+    // Delete merge link
+    await prisma.problemMerge.delete({
+      where: { id: mergeRecord.id },
+    });
+
+    // Restore duplicate problem status to active
+    const restoredProblem = await prisma.problem.update({
+      where: { id: mergedProblem.id },
+      data: {
+        status: 'submitted',
+        adminNotes: `Unmerged from Ticket #${parentProblem.ticketNumber} by ${req.user.name}. ${reason ? `Reason: ${reason}` : ''}`,
+      },
+    });
+
+    // Audit logs for both tickets
+    await prisma.problemStatusHistory.create({
+      data: {
+        problemId: parentProblem.id,
+        status: parentProblem.status,
+        title: 'Merge Undone by Municipal Official',
+        description: `Ticket #${mergedProblem.ticketNumber} was unmerged from this ticket by ${req.user.name}. ${reason ? `Reason: ${reason}` : ''}`,
+        actorRole: req.user.roleLabel || req.user.role,
+        actorName: req.user.name,
+        actorUserId: req.user.id,
+      },
+    });
+
+    await prisma.problemStatusHistory.create({
+      data: {
+        problemId: mergedProblem.id,
+        status: 'submitted',
+        title: 'Ticket Restored to Active Status',
+        description: `Unmerged from #${parentProblem.ticketNumber} by ${req.user.name}. Restored as an independent grievance ticket.`,
+        actorRole: req.user.roleLabel || req.user.role,
+        actorName: req.user.name,
+        actorUserId: req.user.id,
+      },
+    });
+
+    return sendSuccess(
+      res,
+      restoredProblem,
+      `Successfully unmerged Ticket #${mergedProblem.ticketNumber} from #${parentProblem.ticketNumber}`
+    );
+  }
+
+  /**
+   * Smart Complaint Clustering Engine (Feature 2)
+   * Detects groups of similar complaints concerning the same road, intersection, or area.
+   */
+  static async getClusters(req: Request, res: Response) {
+    const { cityId, category, clusterRadiusMeters } = req.query as any;
+    const radius = clusterRadiusMeters ? parseInt(clusterRadiusMeters) : 300; // 300m default cluster radius
+
+    const where: any = {
+      status: {
+        notIn: ['resolved', 'closed', 'rejected'],
+      },
+    };
+
+    if (cityId && cityId !== 'all') {
+      where.cityId = cityId.toLowerCase();
+    }
+    if (category && category !== 'all') {
+      where.category = category;
+    }
+
+    const openProblems = await prisma.problem.findMany({
+      where,
+      include: {
+        city: true,
+        media: true,
+        mergesTo: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const visited = new Set<string>();
+    const clusters: any[] = [];
+
+    for (let i = 0; i < openProblems.length; i++) {
+      const p1 = openProblems[i];
+      if (visited.has(p1.id)) continue;
+
+      const clusterMembers = [p1];
+      visited.add(p1.id);
+
+      for (let j = i + 1; j < openProblems.length; j++) {
+        const p2 = openProblems[j];
+        if (visited.has(p2.id)) continue;
+
+        // Same category & within geographic cluster radius
+        if (p1.category === p2.category) {
+          const dist = calculateDistanceMeters(p1.lat, p1.lng, p2.lat, p2.lng);
+          if (dist <= radius) {
+            clusterMembers.push(p2);
+            visited.add(p2.id);
+          }
+        }
+      }
+
+      // Only return groups with 2 or more related complaints
+      if (clusterMembers.length >= 2) {
+        // Elect primary ticket: highest upvotes, then earliest created
+        clusterMembers.sort((a, b) => b.upvotesCount - a.upvotesCount || new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+        const primaryTicket = clusterMembers[0];
+        const secondaryTickets = clusterMembers.slice(1);
+
+        const totalAffected = clusterMembers.reduce((sum, p) => sum + (p.approxPeopleAffected || 10), 0);
+        const totalVotes = clusterMembers.reduce((sum, p) => sum + p.upvotesCount, 0);
+
+        clusters.push({
+          clusterId: `cluster-${primaryTicket.id}`,
+          category: primaryTicket.category,
+          locality: primaryTicket.locality,
+          ward: primaryTicket.ward,
+          city: primaryTicket.city.name,
+          centerCoordinates: {
+            lat: primaryTicket.lat,
+            lng: primaryTicket.lng,
+          },
+          primaryTicket: {
+            id: primaryTicket.id,
+            ticketNumber: primaryTicket.ticketNumber,
+            title: primaryTicket.title,
+            description: primaryTicket.description,
+            severity: primaryTicket.severity,
+            status: primaryTicket.status,
+            upvotesCount: primaryTicket.upvotesCount,
+            createdAt: primaryTicket.createdAt.toISOString(),
+            reporterNameMasked: primaryTicket.reporterNameMasked,
+          },
+          memberCount: clusterMembers.length,
+          totalConsolidatedAffectedCitizens: totalAffected,
+          totalConsolidatedVotes: totalVotes,
+          memberTickets: secondaryTickets.map((sec) => ({
+            id: sec.id,
+            ticketNumber: sec.ticketNumber,
+            title: sec.title,
+            status: sec.status,
+            distanceFromPrimaryMeters: calculateDistanceMeters(primaryTicket.lat, primaryTicket.lng, sec.lat, sec.lng),
+            createdAt: sec.createdAt.toISOString(),
+            reporterNameMasked: sec.reporterNameMasked,
+          })),
+        });
+      }
+    }
+
+    return sendSuccess(res, clusters, `Found ${clusters.length} grievance clusters across ${openProblems.length} open complaints.`);
+  }
 }

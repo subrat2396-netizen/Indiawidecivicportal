@@ -43,7 +43,10 @@ export interface CityMetrics {
   resolvedReports: number;
   unresolvedReports: number;
   inProgressReports: number;
+  overdueReports?: number;
   overallResolutionRate: number; // %
+  averageResolutionHours?: number;
+  averageResolutionDays?: number;
   averagePendingDays: number;
   activeWorkersCount: number;
   categories: CategoryStat[];

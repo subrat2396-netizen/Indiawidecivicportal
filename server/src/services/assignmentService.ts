@@ -1,11 +1,162 @@
+import { Request, Response } from 'express';
 import { prisma } from '../config/prisma';
 import { EscalationService } from './escalationService';
 import { NotificationService } from './notificationService';
+import { sendSuccess, sendError } from '../utils/response';
+
+export interface WorkerMatchEvaluation {
+  worker: any;
+  matchScore: number; // 0 - 100
+  criteria: string[];
+  skillsMatched: boolean;
+  workloadStatus: 'optimal' | 'moderate' | 'heavy';
+  distanceProximity: 'exact_ward' | 'same_locality' | 'same_city' | 'department_wide';
+}
 
 export class AssignmentService {
   /**
-   * Automatically assigns a complaint to the best available field worker/team.
-   * Matches by department, ward/city, and lowest current workload.
+   * Trade keyword mappings for complaint categories
+   */
+  private static readonly CATEGORY_TRADE_MAPPINGS: Record<string, string[]> = {
+    streetlights: ['electrician', 'electrical', 'wireman', 'lighting', 'power'],
+    roads: ['road_mason', 'civil', 'mason', 'asphalt', 'paving', 'road_worker'],
+    drainage: ['drainage_worker', 'plumber', 'sewage', 'sanitation_technician'],
+    water_supply: ['plumber', 'water_works', 'pipeline', 'valve_operator'],
+    garbage: ['sanitation', 'solid_waste', 'driver', 'conservancy', 'waste_collector'],
+    sanitation: ['sanitation', 'cleaner', 'public_health', 'conservancy'],
+    public_infrastructure: ['civil', 'carpenter', 'welder', 'maintenance', 'fitter'],
+  };
+
+  /**
+   * Multi-factor scoring function assessing worker suitability for a complaint
+   */
+  static evaluateWorkerSuitability(worker: any, problem: any): WorkerMatchEvaluation {
+    let matchScore = 0;
+    const criteria: string[] = [];
+
+    // 1. Skill / Trade Matching (+35 points)
+    const requiredTrades = this.CATEGORY_TRADE_MAPPINGS[problem.category] || [];
+    const workerTrade = (worker.workerProfile?.trade || '').toLowerCase();
+    const skillsMatched = requiredTrades.some((t) => workerTrade.includes(t));
+
+    if (skillsMatched) {
+      matchScore += 35;
+      criteria.push(`Specialized skill match: Certified in ${workerTrade || 'required trade'}`);
+    } else if (worker.departmentId === problem.departmentId) {
+      matchScore += 20;
+      criteria.push('Departmental service match');
+    }
+
+    // 2. Geographic Proximity & Service Area (+30 points)
+    let distanceProximity: WorkerMatchEvaluation['distanceProximity'] = 'department_wide';
+    if (problem.ward && worker.ward && problem.ward.toLowerCase() === worker.ward.toLowerCase()) {
+      matchScore += 30;
+      distanceProximity = 'exact_ward';
+      criteria.push(`Local ward match: Ward ${worker.ward}`);
+    } else if (problem.locality && worker.locality && problem.locality.toLowerCase() === worker.locality.toLowerCase()) {
+      matchScore += 25;
+      distanceProximity = 'same_locality';
+      criteria.push(`Locality coverage: ${worker.locality}`);
+    } else if (problem.cityId && worker.cityId && problem.cityId.toLowerCase() === worker.cityId.toLowerCase()) {
+      matchScore += 15;
+      distanceProximity = 'same_city';
+      criteria.push('Municipal city zone coverage');
+    }
+
+    // 3. Workload Optimization (+25 points)
+    const currentWorkload = worker.workerProfile?.currentWorkload || 0;
+    let workloadStatus: WorkerMatchEvaluation['workloadStatus'] = 'optimal';
+
+    if (currentWorkload === 0) {
+      matchScore += 25;
+      criteria.push('Optimal availability: 0 active tasks');
+    } else if (currentWorkload <= 2) {
+      matchScore += 18;
+      workloadStatus = 'optimal';
+      criteria.push(`Low active workload: ${currentWorkload} active tasks`);
+    } else if (currentWorkload <= 4) {
+      matchScore += 10;
+      workloadStatus = 'moderate';
+      criteria.push(`Moderate workload: ${currentWorkload} active tasks`);
+    } else {
+      matchScore += 2;
+      workloadStatus = 'heavy';
+      criteria.push(`Heavy workload: ${currentWorkload} active tasks`);
+    }
+
+    // 4. Rating & Track Record (+10 points)
+    const rating = worker.workerProfile?.averageRating || 5.0;
+    if (rating >= 4.5) {
+      matchScore += 10;
+      criteria.push(`High citizen satisfaction rating: ${rating.toFixed(1)}/5.0`);
+    }
+
+    // 5. Critical Emergency Severity Routing
+    if (problem.severity === 'critical') {
+      const designationLevel = worker.designation?.level || 1;
+      if (designationLevel >= 2) {
+        matchScore += 10;
+        criteria.push('Senior/Lead field technician assigned for emergency life-safety priority');
+      }
+    }
+
+    // Availability penalty
+    if (worker.workerProfile && worker.workerProfile.isAvailable === false) {
+      matchScore = Math.max(0, matchScore - 50);
+      criteria.push('Worker currently marked off-duty/unavailable');
+    }
+
+    matchScore = Math.min(100, Math.max(0, matchScore));
+
+    return {
+      worker,
+      matchScore,
+      criteria,
+      skillsMatched,
+      workloadStatus,
+      distanceProximity,
+    };
+  }
+
+  /**
+   * Retrieves ranked recommended workers for a complaint based on multi-factor scoring
+   */
+  static async getRecommendedWorkers(problemId: string): Promise<WorkerMatchEvaluation[]> {
+    const problem = await prisma.problem.findUnique({
+      where: { id: problemId },
+      include: { department: true },
+    });
+
+    if (!problem) throw new Error('Problem not found');
+
+    // Query active verified workers
+    const workers = await prisma.user.findMany({
+      where: {
+        role: 'worker',
+        accountStatus: 'active',
+        verificationStatus: 'verified',
+        OR: [
+          { departmentId: problem.departmentId },
+          { cityId: problem.cityId },
+        ],
+      },
+      include: {
+        workerProfile: { include: { department: true } },
+        designation: true,
+        departmentRel: true,
+      },
+    });
+
+    const evaluations = workers.map((w) => this.evaluateWorkerSuitability(w, problem));
+
+    // Sort descending by match score
+    evaluations.sort((a, b) => b.matchScore - a.matchScore);
+
+    return evaluations;
+  }
+
+  /**
+   * Automatically assigns a complaint to the best available field worker/team using smart multi-factor ranking.
    */
   static async autoAssignComplaint(problemId: string): Promise<any> {
     const problem = await prisma.problem.findUnique({
@@ -15,7 +166,7 @@ export class AssignmentService {
 
     if (!problem) throw new Error('Problem not found');
     if (problem.assignedWorkerId) {
-      return problem; // Already assigned
+      return problem; // Atomic guard: already assigned, prevent double assignment
     }
 
     // Determine target department
@@ -32,55 +183,17 @@ export class AssignmentService {
       }
     }
 
-    // Find candidate workers:
-    // Criteria: role === 'worker', verificationStatus === 'verified', accountStatus === 'active'
-    const baseWorkerWhere: any = {
-      role: 'worker',
-      accountStatus: 'active',
-      verificationStatus: 'verified',
-    };
-    if (departmentId) {
-      baseWorkerWhere.departmentId = departmentId;
-    }
-
-    // 1. Try finding worker in exact ward and city
-    let candidate = null;
-    if (problem.ward && problem.cityId) {
-      candidate = await prisma.user.findFirst({
-        where: {
-          ...baseWorkerWhere,
-          cityId: problem.cityId,
-          ward: problem.ward,
-        },
-        orderBy: [{ createdAt: 'asc' }],
-      });
-    }
-
-    // 2. Fallback to same city & department
-    if (!candidate && problem.cityId) {
-      candidate = await prisma.user.findFirst({
-        where: {
-          ...baseWorkerWhere,
-          cityId: problem.cityId,
-        },
-        orderBy: [{ createdAt: 'asc' }],
-      });
-    }
-
-    // 3. Fallback to any active worker in the department
-    if (!candidate) {
-      candidate = await prisma.user.findFirst({
-        where: baseWorkerWhere,
-        orderBy: [{ createdAt: 'asc' }],
-      });
-    }
-
-    // 4. Calculate SLA deadlines
+    // Calculate SLA deadlines
     const deadlines = await EscalationService.calculateDeadlines(
       problem.category,
       problem.severity,
       departmentId
     );
+
+    // Get smart ranked recommendations
+    const recommendations = await this.getRecommendedWorkers(problem.id).catch(() => []);
+    const candidateEvaluation = recommendations.length > 0 ? recommendations[0] : null;
+    const candidate = candidateEvaluation ? candidateEvaluation.worker : null;
 
     if (candidate) {
       // Assign worker
@@ -107,15 +220,16 @@ export class AssignmentService {
         data: { currentWorkload: { increment: 1 } },
       }).catch(() => {});
 
-      // Add timeline history
+      // Add timeline history with smart matching criteria
+      const criteriaSummary = candidateEvaluation?.criteria.slice(0, 2).join('; ') || 'Departmental workload balance';
       await prisma.problemStatusHistory.create({
         data: {
           problemId: problem.id,
           status: 'assigned',
-          title: `Assigned to ${candidate.name} (${candidate.roleLabel || 'Field Technician'})`,
-          description: `Automatically routed based on ${problem.category} department workload & location matching (Ward ${problem.ward || 'Central'}). Resolution SLA set to ${deadlines.resolutionDeadline.toISOString()}.`,
+          title: `Smart Dispatched to ${candidate.name} (${candidate.roleLabel || 'Field Technician'})`,
+          description: `Assigned via Smart Worker Matching Engine (Match Score: ${candidateEvaluation?.matchScore || 85}%). Factors: ${criteriaSummary}. Resolution SLA deadline: ${deadlines.resolutionDeadline.toISOString()}.`,
           actorRole: 'System Dispatch Engine',
-          actorName: 'Auto Assignment Engine',
+          actorName: 'Smart Assignment Engine',
         },
       });
 
@@ -144,7 +258,7 @@ export class AssignmentService {
 
       return updated;
     } else {
-      // No worker available currently - set SLA and mark department
+      // No eligible worker available currently - set SLA deadlines and maintain department queue
       const updated = await prisma.problem.update({
         where: { id: problem.id },
         data: {
@@ -254,5 +368,59 @@ export class AssignmentService {
     });
 
     return updated;
+  }
+
+  /**
+   * Express Route Handler: Get ranked recommended workers with match scores
+   */
+  static async getRecommendedWorkersHandler(req: Request, res: Response) {
+    try {
+      const { id } = req.params;
+      const recommendations = await AssignmentService.getRecommendedWorkers(id);
+
+      const formatted = recommendations.map((r) => ({
+        workerId: r.worker.id,
+        name: r.worker.name,
+        roleLabel: r.worker.roleLabel,
+        trade: r.worker.workerProfile?.trade,
+        department: r.worker.departmentRel?.name || 'Municipal Field Crew',
+        currentWorkload: r.worker.workerProfile?.currentWorkload || 0,
+        averageRating: r.worker.workerProfile?.averageRating || 5.0,
+        isAvailable: r.worker.workerProfile?.isAvailable !== false,
+        matchScore: r.matchScore,
+        criteria: r.criteria,
+        workloadStatus: r.workloadStatus,
+        distanceProximity: r.distanceProximity,
+      }));
+
+      return sendSuccess(res, formatted);
+    } catch (err: any) {
+      return sendError(res, err.message || 'Failed to calculate worker recommendations', 500);
+    }
+  }
+
+  /**
+   * Express Route Handler: Manual assignment or reassignment by supervisor/officer
+   */
+  static async assignManualHandler(req: Request, res: Response) {
+    try {
+      if (!req.user) return sendError(res, 'Authentication required', 401);
+
+      const { id } = req.params;
+      const { workerId, reason } = req.body;
+
+      if (!workerId) return sendError(res, 'workerId is required', 400);
+
+      const updated = await AssignmentService.assignComplaintManually(
+        id,
+        workerId,
+        req.user,
+        reason
+      );
+
+      return sendSuccess(res, updated, 'Complaint assigned successfully');
+    } catch (err: any) {
+      return sendError(res, err.message || 'Failed to assign complaint', 500);
+    }
   }
 }

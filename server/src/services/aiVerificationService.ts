@@ -39,6 +39,31 @@ export interface AiFraudAssessment {
   };
 }
 
+export interface ComplaintContentInput {
+  title: string;
+  description: string;
+  category: string;
+  lat: number;
+  lng: number;
+  cityName?: string;
+  approxPeopleAffected?: number;
+  hasMedia?: boolean;
+}
+
+export interface ComplaintVerificationAssessment {
+  isGenuine: boolean;
+  isSuspicious: boolean;
+  relevanceScore: number; // 0-100
+  fraudRiskScore: number; // 0-100
+  confidence: number;
+  verdict: 'VERIFIED_GENUINE' | 'SUSPICIOUS_NEEDS_REVIEW';
+  riskFactors: string[];
+  positiveIndicators: string[];
+  summary: string;
+  flaggedCategoryMismatch: boolean;
+  recommendedStatus: 'submitted' | 'under_review';
+}
+
 export class AiVerificationService {
   /**
    * Computes SHA-256 integrity hash for an evidence file or buffer.
@@ -301,6 +326,127 @@ export class AiVerificationService {
         sha256Hash,
       },
       challengeVerification,
+    };
+  }
+
+  /**
+   * Verifies complaint content (text, category, location, and parameters)
+   * to identify fake, gibberish, spam, or irrelevant complaints without auto-rejecting.
+   */
+  static verifyComplaintContent(input: ComplaintContentInput): ComplaintVerificationAssessment {
+    const riskFactors: string[] = [];
+    const positiveIndicators: string[] = [];
+    let relevanceScore = 80;
+    let fraudRiskScore = 15;
+    let flaggedCategoryMismatch = false;
+
+    const rawTitle = (input.title || '').trim();
+    const rawDesc = (input.description || '').trim();
+    const text = `${rawTitle} ${rawDesc}`.toLowerCase();
+
+    // 1. Gibberish & Low Quality Checks
+    const isKeyboardSmash = /^[asdfghjklqwertyuiopzxcvbnm\s]{10,}$/i.test(rawTitle) && !/\s/.test(rawTitle);
+    const repeatedCharPattern = /(.)\1{4,}/; // e.g. "aaaaa" or "!!!!!!"
+    const hasSpamKeywords = /\b(buy now|discount|crypto|casino|weight loss|dating site|diet pill|telegram channel|free money)\b/i.test(text);
+
+    if (isKeyboardSmash || repeatedCharPattern.test(rawTitle) || repeatedCharPattern.test(rawDesc)) {
+      riskFactors.push('Unnatural character repetition or keyboard smash pattern detected.');
+      fraudRiskScore += 45;
+      relevanceScore -= 40;
+    }
+
+    if (hasSpamKeywords) {
+      riskFactors.push('Commercial spam or promotional keywords detected.');
+      fraudRiskScore += 60;
+      relevanceScore -= 50;
+    }
+
+    // Word count checks
+    const words = text.split(/\s+/).filter((w) => w.length > 1);
+    if (words.length < 4) {
+      riskFactors.push('Complaint description is extremely brief (under 4 meaningful words).');
+      fraudRiskScore += 20;
+      relevanceScore -= 20;
+    } else {
+      positiveIndicators.push(`Adequate grievance description provided (${words.length} words).`);
+    }
+
+    // 2. Municipal Infrastructure Relevance Dictionary
+    const categoryKeywords: Record<string, string[]> = {
+      roads: ['road', 'pothole', 'street', 'crater', 'asphalt', 'tar', 'footpath', 'divider', 'pavement', 'traffic', 'curb', 'highway'],
+      streetlights: ['light', 'lamp', 'pole', 'dark', 'bulb', 'night', 'wire', 'cable', 'illumination', 'fuse', 'glow', 'transformer'],
+      garbage: ['garbage', 'waste', 'trash', 'dump', 'dustbin', 'litter', 'smell', 'stench', 'refuse', 'debris', 'solid waste', 'bin'],
+      drainage: ['drain', 'manhole', 'sewage', 'gutter', 'overflow', 'clog', 'water logging', 'sludge', 'flooding'],
+      water_supply: ['water', 'pipe', 'leak', 'pipeline', 'burst', 'tap', 'pressure', 'tanker', 'contamination', 'drinking water', 'muddy'],
+      sanitation: ['toilet', 'urinal', 'sanitation', 'clean', 'hygiene', 'public toilet', 'cleaning', 'washroom'],
+      public_infrastructure: ['park', 'bench', 'fence', 'gate', 'community', 'hall', 'playground', 'railing', 'shade', 'garden'],
+    };
+
+    const targetCategoryKeywords = categoryKeywords[input.category] || [];
+    const matchedCategoryWords = targetCategoryKeywords.filter((k) => text.includes(k));
+
+    if (targetCategoryKeywords.length > 0 && matchedCategoryWords.length === 0) {
+      let otherCategoryMatches = 0;
+      for (const [otherCat, kws] of Object.entries(categoryKeywords)) {
+        if (otherCat !== input.category && kws.some((k) => text.includes(k))) {
+          otherCategoryMatches++;
+        }
+      }
+      if (otherCategoryMatches > 0) {
+        flaggedCategoryMismatch = true;
+        riskFactors.push(`Possible category misclassification: description terms do not align closely with '${input.category}'.`);
+        fraudRiskScore += 15;
+      }
+    } else if (matchedCategoryWords.length > 0) {
+      positiveIndicators.push(`Verified domain relevance: mentions "${matchedCategoryWords.slice(0, 3).join(', ')}".`);
+      relevanceScore = Math.min(100, relevanceScore + 15);
+      fraudRiskScore = Math.max(5, fraudRiskScore - 10);
+    }
+
+    // 3. Location Validity
+    if (input.lat !== undefined && input.lng !== undefined && input.lat !== 0 && input.lng !== 0) {
+      positiveIndicators.push(`Geographic pin recorded (${input.lat.toFixed(4)}, ${input.lng.toFixed(4)}).`);
+    } else {
+      riskFactors.push('Missing precise geographic coordinates.');
+      fraudRiskScore += 15;
+    }
+
+    // 4. Photographic Evidence Signal
+    if (input.hasMedia) {
+      positiveIndicators.push('Photographic proof attached with submission.');
+      relevanceScore = Math.min(100, relevanceScore + 10);
+      fraudRiskScore = Math.max(5, fraudRiskScore - 10);
+    }
+
+    // Bound scores
+    fraudRiskScore = Math.min(100, Math.max(0, fraudRiskScore));
+    relevanceScore = Math.min(100, Math.max(0, relevanceScore));
+
+    const isSuspicious = fraudRiskScore >= 50 || riskFactors.length >= 2;
+    const isGenuine = !isSuspicious && relevanceScore >= 50;
+
+    const verdict: 'VERIFIED_GENUINE' | 'SUSPICIOUS_NEEDS_REVIEW' = isSuspicious
+      ? 'SUSPICIOUS_NEEDS_REVIEW'
+      : 'VERIFIED_GENUINE';
+
+    const confidence = isSuspicious ? Math.max(65, fraudRiskScore) : Math.max(75, relevanceScore);
+
+    const summary = isSuspicious
+      ? `AI Content Audit flagged potential anomalies (${riskFactors[0] || 'low civic relevance'}). Routed to officer manual review. Not rejected.`
+      : `Complaint text and parameters verified as authentic civic grievance (Relevance: ${relevanceScore}%, Risk: ${fraudRiskScore}%).`;
+
+    return {
+      isGenuine,
+      isSuspicious,
+      relevanceScore,
+      fraudRiskScore,
+      confidence,
+      verdict,
+      riskFactors,
+      positiveIndicators,
+      summary,
+      flaggedCategoryMismatch,
+      recommendedStatus: isSuspicious ? 'under_review' : 'submitted',
     };
   }
 }
