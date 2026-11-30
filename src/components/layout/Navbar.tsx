@@ -148,10 +148,12 @@ export const Navbar: React.FC = () => {
               )}
             </Link>
 
-            {/* Theme & Language Toggles (Desktop) */}
-            <div className="hidden xl:flex items-center gap-1">
+            {/* Theme & Language Toggles */}
+            <div className="flex items-center gap-1">
               <ThemeToggle />
-              <LanguageToggle />
+              <div className="hidden xl:flex">
+                <LanguageToggle />
+              </div>
             </div>
 
             {/* User Profile / Auth Button */}

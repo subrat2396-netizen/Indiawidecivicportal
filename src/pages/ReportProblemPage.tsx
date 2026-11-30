@@ -4,7 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useCity } from '@/context/CityContext';
 import { reportService } from '@/services/reportService';
 import { duplicateService } from '@/services/duplicateService';
-import { uploadMedia, uploadLiveCameraMedia } from '@/services/apiClient';
+import { uploadLiveCameraMedia } from '@/services/apiClient';
 import { ProblemCategory, ReportSeverity, DuplicateReportCandidate, CivicReport, ReportMediaItem } from '@/types/report';
 import { LocationPickerMap } from '@/components/map/LocationPickerMap';
 import { DuplicateCheckModal } from '@/components/report/DuplicateCheckModal';
@@ -12,7 +12,6 @@ import { LiveCameraCapture, LiveCameraCaptureResult } from '@/components/camera/
 import { VerificationBadge } from '@/components/evidence/VerificationBadge';
 import { Button } from '@/components/common/Button';
 import {
-  Upload,
   Camera,
   MapPin,
   AlertTriangle,
@@ -141,50 +140,6 @@ export const ReportProblemPage: React.FC = () => {
     } finally {
       setIsUploading(false);
     }
-  };
-
-  // Gallery File Upload
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    setUploadError(null);
-    const file = files[0];
-    const sizeInMb = file.size / (1024 * 1024);
-
-    if (sizeInMb > 15) {
-      setUploadError(`File too large (${sizeInMb.toFixed(1)} MB). Maximum allowed size is 15 MB.`);
-      return;
-    }
-
-    if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
-      setUploadError('Only images (JPG, PNG, WEBP) and video files (MP4) are supported.');
-      return;
-    }
-
-    setIsUploading(true);
-    setUploadProgress(25);
-
-    uploadMedia(file)
-      .then((url) => {
-        setUploadProgress(100);
-        setUploadedFiles((prev) => [
-          ...prev,
-          {
-            name: file.name,
-            url,
-            sizeMb: parseFloat(sizeInMb.toFixed(2)),
-            isLiveCapture: false,
-            verificationStatus: 'unverified',
-          },
-        ]);
-      })
-      .catch((err: any) => {
-        setUploadError(err?.message || 'Failed to upload media file.');
-      })
-      .finally(() => {
-        setIsUploading(false);
-      });
   };
 
   const handleRemoveFile = (index: number) => {
@@ -465,63 +420,70 @@ export const ReportProblemPage: React.FC = () => {
                 <LiveCameraCapture
                   onCapture={handleLiveCameraCapture}
                   onCancel={() => setShowLiveCamera(false)}
-                  onSwitchToGallery={() => setShowLiveCamera(false)}
+                  allowGalleryFallback={false}
                   title="Citizen Live Evidence Camera"
-                  subtitle="Prevents fake AI complaints and binds live GPS & timestamp directly into evidence."
+                  subtitle="Capture authentic on-site problem photograph using your device camera."
                   expectedLat={locationCoords.lat}
                   expectedLng={locationCoords.lng}
                 />
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Primary: Live Camera (Verified) */}
-                <div
-                  onClick={() => setShowLiveCamera(true)}
-                  className="border-2 border-dashed border-cyan-400 dark:border-cyan-600/70 hover:border-cyan-500 rounded-2xl p-5 text-center bg-cyan-50/40 dark:bg-cyan-950/20 cursor-pointer transition-all hover:shadow-md group flex flex-col items-center justify-center"
-                >
-                  <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
-                    <Camera className="w-6 h-6" />
+              <div className="space-y-3">
+                {uploadedFiles.length === 0 ? (
+                  <div
+                    onClick={() => setShowLiveCamera(true)}
+                    className="border-2 border-dashed border-cyan-400 dark:border-cyan-600/70 hover:border-cyan-500 rounded-2xl p-6 text-center bg-cyan-50/40 dark:bg-cyan-950/20 cursor-pointer transition-all hover:shadow-md group flex flex-col items-center justify-center"
+                  >
+                    <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                      <Camera className="w-7 h-7" />
+                    </div>
+                    <div className="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+                      Capture Photo with Live Camera
+                      <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-500/30">
+                        LIVE CAMERA ONLY
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-md">
+                      Only real-time camera photographs are accepted. Gallery, file manager, and browser file uploads are strictly disabled to prevent fake or AI-generated complaints.
+                    </p>
+                    <div className="mt-4 flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        className="bg-cyan-600 hover:bg-cyan-500 text-white font-medium shadow-sm"
+                        leftIcon={<Camera className="w-4 h-4" />}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowLiveCamera(true);
+                        }}
+                      >
+                        Open Device Camera
+                      </Button>
+                    </div>
                   </div>
-                  <div className="font-semibold text-slate-900 dark:text-white text-xs flex items-center gap-1.5">
-                    Capture via Live Camera
-                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold">
-                      VERIFIED
-                    </span>
+                ) : (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-cyan-50/60 dark:bg-cyan-950/30 border border-cyan-200 dark:border-cyan-800">
+                    <div className="flex items-center gap-2.5 text-xs text-cyan-950 dark:text-cyan-200">
+                      <Camera className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
+                      <span>
+                        Live camera photo captured and cryptographically sealed ({uploadedFiles.length} photo{uploadedFiles.length > 1 ? 's' : ''}).
+                      </span>
+                    </div>
+                    {uploadedFiles.length < 5 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        leftIcon={<Camera className="w-3.5 h-3.5" />}
+                        onClick={() => setShowLiveCamera(true)}
+                        className="text-xs border-cyan-300 dark:border-cyan-700 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-100 dark:hover:bg-cyan-900/50 shrink-0"
+                      >
+                        Add Another Camera Photo
+                      </Button>
+                    )}
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                    Live device stream with hardware timestamp & GPS lock to prevent fake AI complaints.
-                  </p>
-                  <span className="mt-3 text-xs font-semibold text-cyan-700 dark:text-cyan-300 underline underline-offset-4">
-                    Open Live Camera
-                  </span>
-                </div>
-
-                {/* Secondary: Gallery Upload (Unverified) */}
-                <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-slate-400 rounded-2xl p-5 text-center bg-slate-50/50 dark:bg-slate-800/40 transition-colors flex flex-col items-center justify-center">
-                  <div className="w-12 h-12 rounded-2xl bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-300 flex items-center justify-center mb-2.5">
-                    <Upload className="w-6 h-6" />
-                  </div>
-                  <div className="font-semibold text-slate-700 dark:text-slate-200 text-xs flex items-center gap-1.5">
-                    Upload from Gallery
-                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 font-normal">
-                      UNVERIFIED
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Upload saved image/video (Max 15MB). Marked as unverified supporting media.
-                  </p>
-                  <label className="mt-3 inline-block">
-                    <span className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-semibold text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer hover:bg-slate-100 text-xs">
-                      Select From Files
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*,video/*"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
+                )}
               </div>
             )}
 
