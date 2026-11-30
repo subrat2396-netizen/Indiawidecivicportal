@@ -11,6 +11,12 @@ export interface ChatRequest {
   userId?: string;
   cityId?: string;
   history?: ChatMessage[];
+  conversationHistory?: ChatMessage[];
+  userContext?: {
+    userId?: string;
+    cityId?: string;
+    userLocality?: string;
+  };
 }
 
 export interface ChatResponse {
